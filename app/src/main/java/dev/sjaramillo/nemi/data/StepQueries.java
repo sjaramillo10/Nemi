@@ -7,6 +7,25 @@ final class StepQueries {
             "CREATE TABLE IF NOT EXISTS daily_steps (day INTEGER NOT NULL, steps INTEGER NOT NULL, "
                     + "source TEXT NOT NULL, PRIMARY KEY (day, source))";
 
+    static final String CREATE_HOURLY_STEPS = """
+            CREATE TABLE hourly_steps (
+                day INTEGER NOT NULL, start_sec INTEGER NOT NULL, start_nano INTEGER NOT NULL,
+                end_sec INTEGER NOT NULL, end_nano INTEGER NOT NULL,
+                start_offset INTEGER NOT NULL, end_offset INTEGER NOT NULL,
+                steps INTEGER NOT NULL, source TEXT NOT NULL,
+                PRIMARY KEY (source, start_sec, start_nano, end_sec, end_nano))
+            """;
+    static final String INDEX_HOURS = "CREATE INDEX hourly_day ON hourly_steps(day, start_sec, start_nano)";
+    static final String RESOLVED_HOURS = """
+            SELECT start_sec, start_nano, end_sec, end_nano, start_offset, end_offset, steps, source = 'BACKUP'
+            FROM hourly_steps h WHERE day BETWEEN :firstDay AND :lastDay
+            AND (source = 'HEALTH_CONNECT' OR NOT EXISTS (
+                SELECT 1 FROM hourly_steps live WHERE live.source = 'HEALTH_CONNECT'
+                AND (live.start_sec, live.start_nano) < (h.end_sec, h.end_nano)
+                AND (live.end_sec, live.end_nano) > (h.start_sec, h.start_nano)
+            )) ORDER BY day, start_sec, start_nano, end_sec, end_nano
+            """;
+
     private static final String RESOLVED_DAYS = """
             SELECT entry.day, entry.steps, entry.source = 'BACKUP' AS fromBackup
             FROM daily_steps AS entry

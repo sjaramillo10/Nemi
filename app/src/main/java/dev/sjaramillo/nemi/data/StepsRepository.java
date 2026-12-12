@@ -6,7 +6,9 @@ import dev.sjaramillo.nemi.State;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
@@ -52,21 +54,81 @@ public final class StepsRepository {
         }
     }
 
-    public void importDailySteps(List<DailySteps> dailySteps) {
-        write(connection -> insertAll(connection,
-                dailySteps.stream().map(entry -> new Entry(entry.day(), entry.steps())).toList(),
-                "BACKUP"));
+    public record History(List<DailySteps> days, List<HourlySteps> hours) {}
+
+    public History snapshot() {
+        var connection = database.getReadableDatabase();
+        connection.beginTransactionNonExclusive();
+        try {
+            var history = new History(getAll(), readHours(1, DailySteps.LAST_SUPPORTED_EPOCH_DAY));
+            connection.setTransactionSuccessful();
+            return history;
+        } finally {
+            connection.endTransaction();
+        }
     }
 
-    void replaceHealthConnectWindow(LocalDate start, LocalDate end, Map<LocalDate, Long> totals) {
+    public List<HourlySteps> readHours(long firstDay, long lastDay) {
+        var hours = new ArrayList<HourlySteps>();
+        try (Cursor rows = query(StepQueries.RESOLVED_HOURS, firstDay, lastDay)) {
+            while (rows.moveToNext()) {
+                hours.add(new HourlySteps(endpoint(rows, 0, 4), endpoint(rows, 2, 5),
+                        rows.getLong(6), rows.getInt(7) != 0));
+            }
+        }
+        return List.copyOf(hours);
+    }
+
+    private static OffsetDateTime endpoint(Cursor rows, int instant, int offset) {
+        return Instant.ofEpochSecond(rows.getLong(instant), rows.getInt(instant + 1))
+                .atOffset(ZoneOffset.ofTotalSeconds(rows.getInt(offset)));
+    }
+
+    public void importDailySteps(List<DailySteps> days) {
+        importHistory(days, List.of());
+    }
+
+    public void importHistory(List<DailySteps> days, List<HourlySteps> hours) {
         write(connection -> {
+            insertAll(connection, days.stream().map(day -> new Entry(day.day(), day.steps())).toList(), "BACKUP");
+            insertHours(connection, hours, "BACKUP");
+        });
+    }
+
+    void replaceHealthConnectWindow(HealthConnectStepCacheSynchronizer.Window window,
+            HealthConnectSyncCoordinator.CommitGate gate) {
+        write(gate, connection -> {
             connection.delete("daily_steps", "source = ? AND day BETWEEN ? AND ?",
-                    new String[] {"HEALTH_CONNECT", Long.toString(start.toEpochDay()),
-                            Long.toString(end.toEpochDay())});
-            var entries = totals.entrySet().stream()
+                    new String[] {"HEALTH_CONNECT", Long.toString(window.start().toEpochDay()),
+                            Long.toString(window.end().toEpochDay())});
+            connection.delete("hourly_steps", "source = ? AND start_sec >= ? AND start_sec < ?",
+                    new String[] {"HEALTH_CONNECT", Long.toString(window.start().atStartOfDay(window.zone()).toEpochSecond()),
+                            Long.toString(window.end().plusDays(1).atStartOfDay(window.zone()).toEpochSecond())});
+            var entries = window.totals().entrySet().stream()
                     .map(total -> new Entry(total.getKey().toEpochDay(), total.getValue())).toList();
             insertAll(connection, entries, "HEALTH_CONNECT");
+            insertHours(connection, window.hours(), "HEALTH_CONNECT");
         });
+    }
+
+    private static void insertHours(SQLiteDatabase connection, List<HourlySteps> hours, String source) {
+        try (var statement = connection.compileStatement("""
+                INSERT OR REPLACE INTO hourly_steps
+                (day,start_sec,start_nano,end_sec,end_nano,start_offset,end_offset,steps,source)
+                VALUES (?,?,?,?,?,?,?,?,?)""")) {
+            for (HourlySteps hour : hours) {
+                statement.bindLong(1, hour.day());
+                statement.bindLong(2, hour.start().toEpochSecond());
+                statement.bindLong(3, hour.start().getNano());
+                statement.bindLong(4, hour.end().toEpochSecond());
+                statement.bindLong(5, hour.end().getNano());
+                statement.bindLong(6, hour.start().getOffset().getTotalSeconds());
+                statement.bindLong(7, hour.end().getOffset().getTotalSeconds());
+                statement.bindLong(8, hour.steps());
+                statement.bindString(9, source);
+                statement.executeInsert();
+            }
+        }
     }
 
     private static DailySteps day(Cursor rows, int column) {
@@ -80,13 +142,23 @@ public final class StepsRepository {
     }
 
     private void write(Consumer<SQLiteDatabase> operation) {
+        write(commit -> {
+            commit.run();
+            return true;
+        }, operation);
+    }
+
+    private void write(HealthConnectSyncCoordinator.CommitGate gate, Consumer<SQLiteDatabase> operation) {
         var connection = database.getWritableDatabase();
         connection.beginTransactionNonExclusive();
         try {
             operation.accept(connection);
-            connection.setTransactionSuccessful();
+            if (!gate.commit(() -> {
+                connection.setTransactionSuccessful();
+                connection.endTransaction();
+            })) return;
         } finally {
-            connection.endTransaction();
+            if (connection.inTransaction()) connection.endTransaction();
         }
         main.execute(() -> revision.set(revision.value() + 1));
     }

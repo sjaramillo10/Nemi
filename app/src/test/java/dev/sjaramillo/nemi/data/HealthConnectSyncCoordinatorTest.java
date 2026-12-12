@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -138,7 +139,7 @@ public class HealthConnectSyncCoordinatorTest {
 
     private static CompletableFuture<HealthConnectStepCacheSynchronizer.Window> completedWindow() {
         return CompletableFuture.completedFuture(
-                new HealthConnectStepCacheSynchronizer.Window(DAY.minusDays(29), DAY, Map.of()));
+                new HealthConnectStepCacheSynchronizer.Window(DAY.minusDays(29), DAY, ZoneOffset.UTC, Map.of(), java.util.List.of()));
     }
 
     private static HealthConnectSyncCoordinator coordinator(Supplier<PhoneStepsDataSource.Access> access,

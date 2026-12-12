@@ -78,6 +78,29 @@ public class DailyStepsResolutionTest {
         assertEquals(List.of((Long.MIN_VALUE + 1) + "|10|" + (Long.MAX_VALUE - 1) + "|1"), rows);
     }
 
+    @Test
+    public void givenPopulatedV1_whenMigratingAndCorrectingHours_thenPreservesDailyAndFallbackData() throws Exception {
+        // Given
+        String daily = StepQueries.RESOLVED_STEP_STATS.replace(":firstDay", "1").replace(":lastDay", "20");
+        String hours = StepQueries.RESOLVED_HOURS.replace(":firstDay", "1").replace(":lastDay", "20");
+        String seed = StepQueries.CREATE_DAILY_STEPS + "; INSERT INTO daily_steps VALUES "
+                + "(10,100,'BACKUP'),(10,0,'HEALTH_CONNECT'),(11,90,'BACKUP');";
+        String upgrade = StepQueries.CREATE_HOURLY_STEPS + ";" + StepQueries.INDEX_HOURS + ";";
+
+        // When
+        var rows = execute(seed + daily + ";" + upgrade + daily + ";" + hours + ";"
+                + "INSERT INTO hourly_steps VALUES (10,100,0,200,0,0,0,50,'BACKUP'),"
+                + "(10,150,0,250,0,0,0,0,'HEALTH_CONNECT'),(10,250,0,350,0,0,0,10,'BACKUP');"
+                + hours + "; BEGIN; DELETE FROM hourly_steps WHERE source='HEALTH_CONNECT'; ROLLBACK;"
+                + hours + "; DELETE FROM hourly_steps WHERE source='HEALTH_CONNECT';" + hours);
+
+        // Then
+        assertEquals(List.of("90|11|90|1", "90|11|90|1",
+                "150|0|250|0|0|0|0|0", "250|0|350|0|0|0|10|1",
+                "150|0|250|0|0|0|0|0", "250|0|350|0|0|0|10|1",
+                "100|0|200|0|0|0|50|1", "250|0|350|0|0|0|10|1"), rows);
+    }
+
     private static List<String> read(List<Entry> entries, String query, long first, long last)
             throws IOException, InterruptedException {
         var sql = new StringBuilder(StepQueries.CREATE_DAILY_STEPS).append(";\n");
@@ -87,6 +110,10 @@ public class DailyStepsResolutionTest {
         }
         sql.append(query.replace(":firstDay", Long.toString(first))
                 .replace(":lastDay", Long.toString(last))).append(";\n");
+        return execute(sql.toString());
+    }
+
+    private static List<String> execute(String sql) throws IOException, InterruptedException {
         Process process;
         try {
             process = new ProcessBuilder("sqlite3", "-batch", "-bail", "-list", "-nullvalue",

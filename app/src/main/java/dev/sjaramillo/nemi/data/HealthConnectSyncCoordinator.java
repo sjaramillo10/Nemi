@@ -1,7 +1,7 @@
 package dev.sjaramillo.nemi.data;
 
 import dev.sjaramillo.nemi.State;
-import java.time.LocalDate;
+import java.time.ZonedDateTime;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
@@ -10,7 +10,15 @@ import java.util.function.Supplier;
 public final class HealthConnectSyncCoordinator {
     private final Supplier<PhoneStepsDataSource.Access> checkAccess;
     private final Supplier<CompletableFuture<HealthConnectStepCacheSynchronizer.Window>> readWindow;
-    private final Consumer<HealthConnectStepCacheSynchronizer.Window> replaceWindow;
+    interface Replacement {
+        void write(HealthConnectStepCacheSynchronizer.Window window, CommitGate gate);
+    }
+
+    interface CommitGate {
+        boolean commit(Runnable commit);
+    }
+
+    private final Replacement replaceWindow;
     private final Executor worker;
     private final Executor main;
     private final State<HealthConnectSyncState> state = new State<>(HealthConnectSyncState.Loading);
@@ -20,8 +28,8 @@ public final class HealthConnectSyncCoordinator {
     public HealthConnectSyncCoordinator(PhoneStepsDataSource source, StepsRepository steps,
             Executor worker, Executor main) {
         this(source::access,
-                new HealthConnectStepCacheSynchronizer(LocalDate::now, source::readDailySteps)::readWindow,
-                window -> steps.replaceHealthConnectWindow(window.start(), window.end(), window.totals()),
+                new HealthConnectStepCacheSynchronizer(ZonedDateTime::now, source::readWindow)::readWindow,
+                steps::replaceHealthConnectWindow,
                 worker, main);
     }
 
@@ -29,6 +37,12 @@ public final class HealthConnectSyncCoordinator {
             Supplier<CompletableFuture<HealthConnectStepCacheSynchronizer.Window>> readWindow,
             Consumer<HealthConnectStepCacheSynchronizer.Window> replaceWindow,
             Executor worker, Executor main) {
+        this(checkAccess, readWindow, (window, gate) -> gate.commit(() -> replaceWindow.accept(window)), worker, main);
+    }
+
+    private HealthConnectSyncCoordinator(Supplier<PhoneStepsDataSource.Access> checkAccess,
+            Supplier<CompletableFuture<HealthConnectStepCacheSynchronizer.Window>> readWindow,
+            Replacement replaceWindow, Executor worker, Executor main) {
         this.checkAccess = checkAccess;
         this.readWindow = readWindow;
         this.replaceWindow = replaceWindow;
@@ -48,13 +62,16 @@ public final class HealthConnectSyncCoordinator {
         return active;
     }
 
-    public void cancel() {
+    public synchronized void cancel() {
         generation++;
         active = false;
     }
 
     public void refresh() {
-        long request = ++generation;
+        long request;
+        synchronized (this) {
+            request = ++generation;
+        }
         active = true;
         state.set(HealthConnectSyncState.Loading);
         try {
@@ -67,9 +84,14 @@ public final class HealthConnectSyncCoordinator {
                     state.set(HealthConnectSyncState.Syncing);
                     readWindow.get()
                             .thenAcceptAsync(window -> {
-                                if (request == generation) {
-                                    replaceWindow.accept(window);
-                                }
+                                if (request != generation) return;
+                                replaceWindow.write(window, commit -> {
+                                    synchronized (this) {
+                                        if (request != generation) return false;
+                                        commit.run();
+                                        return true;
+                                    }
+                                });
                             }, worker)
                             .whenCompleteAsync((ignored, error) -> finish(request,
                                     error == null ? HealthConnectSyncState.Ready
