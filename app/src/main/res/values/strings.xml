@@ -13,7 +13,7 @@
     <string name="import_title">Import CSV</string>
     <string name="import_summary">Restore daily steps from a CSV file</string>
     <string name="data_exported">Data exported.</string>
-    <string name="entries_imported_with_hourly_detail">%1$d entries imported; %2$d rows ignored. Hourly detail could not be restored.</string>
+    <string name="entries_imported_with_hourly_detail">Daily entries imported: %1$d. Rows ignored: %2$d. Hourly detail could not be restored.</string>
     <string name="entries_imported">%1$d entries imported; %2$d invalid rows ignored.</string>
     <string name="error_file">Error accessing the file: %s</string>
     <string name="daily_step_goal">Daily step goal</string>
