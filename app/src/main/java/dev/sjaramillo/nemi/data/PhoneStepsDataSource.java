@@ -9,6 +9,7 @@ import android.health.connect.TimeInstantRangeFilter;
 import android.health.connect.AggregateRecordsGroupedByDurationResponse;
 import java.time.ZoneId;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import android.content.pm.PackageManager;
 import android.hardware.Sensor;
@@ -99,15 +100,19 @@ public final class PhoneStepsDataSource {
             var hours = new ArrayList<HourlySteps>();
             for (var bucket : buckets) {
                 Long count = bucket.get(STEPS_COUNT_TOTAL);
-                var from = bucket.getStartTime();
-                var through = bucket.getEndTime().isAfter(end) ? end : bucket.getEndTime();
-                if (count != null && !from.isBefore(start) && from.isBefore(through)) {
-                    hours.add(new HourlySteps(from.atZone(zone).toOffsetDateTime(),
-                            through.atZone(zone).toOffsetDateTime(), count, false));
-                }
+                var hour = hourlyBucket(start, end, zone, bucket.getStartTime(), bucket.getEndTime(), count);
+                if (hour != null) hours.add(hour);
             }
             return hours;
         });
+    }
+
+    static HourlySteps hourlyBucket(Instant start, Instant end, ZoneId zone,
+            Instant from, Instant providerEnd, Long count) {
+        var through = providerEnd.isAfter(end) ? end : providerEnd;
+        if (count == null || from.isBefore(start) || !from.isBefore(through)) return null;
+        return new HourlySteps(from.atZone(zone).toOffsetDateTime(), through.atZone(zone).toOffsetDateTime(),
+                count, false);
     }
 
     private AggregateRecordsRequest<Long> request(android.health.connect.TimeRangeFilter range, Set<String> origins) {
