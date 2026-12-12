@@ -101,6 +101,68 @@ public class DailyStepsResolutionTest {
                 "100|0|200|0|0|0|50|1", "250|0|350|0|0|0|10|1"), rows);
     }
 
+    @Test
+    public void givenMixedBackup_whenRestoringTwiceAndRefreshing_thenPreservesResolvedHistory() throws Exception {
+        // Given
+        var file = """
+                period,start,end,steps
+                day,2026-10-30,,7
+                hour,2026-10-31T23:00:00-07:00,2026-11-01T00:00:00-07:00,0
+                day,2026-11-01,,3200
+                hour,2026-11-01T01:00:00-07:00,2026-11-01T01:00:00-08:00,700
+                hour,2026-11-01T01:00:00-08:00,2026-11-01T02:00:00-08:00,500
+                """;
+        var backup = StepsCsv.decode(file);
+        var sql = new StringBuilder(StepQueries.CREATE_DAILY_STEPS).append(';')
+                .append(StepQueries.CREATE_HOURLY_STEPS).append(';').append(StepQueries.INDEX_HOURS).append(';');
+        var restore = new StringBuilder("BEGIN;");
+        for (var day : backup.dailySteps()) {
+            restore.append("INSERT OR REPLACE INTO daily_steps VALUES (%d,%d,'BACKUP');"
+                    .formatted(day.day(), day.steps()));
+        }
+        for (var hour : backup.hours()) restore.append(insert(hour, "BACKUP"));
+        restore.append("COMMIT;");
+        sql.append(restore).append(restore);
+        var days = StepQueries.RESOLVED_DAYS_IN_ORDER.replace(":firstDay", "1").replace(":lastDay", "30000");
+        var hours = StepQueries.RESOLVED_HOURS.replace(":firstDay", "1").replace(":lastDay", "30000");
+
+        // When
+        var resolved = execute(sql + days + ";" + hours + ";");
+        var restoredDays = resolved.subList(0, 2).stream().map(row -> {
+            var fields = row.split("\\|");
+            return new DailySteps(Long.parseLong(fields[0]), Long.parseLong(fields[1]), fields[2].equals("1"));
+        }).toList();
+        var restoredHours = resolved.subList(2, resolved.size()).stream().map(row -> {
+            var fields = row.split("\\|");
+            return new HourlySteps(endpoint(fields, 0, 4), endpoint(fields, 2, 5),
+                    Long.parseLong(fields[6]), fields[7].equals("1"));
+        }).toList();
+        var repeated = backup.hours().get(1);
+        var zero = new HourlySteps(repeated.start(), repeated.end(), 0, false);
+        var refreshed = execute(sql + insert(zero, "HEALTH_CONNECT") + hours);
+
+        // Then
+        assertEquals(backup.dailySteps(), restoredDays);
+        assertEquals(backup.hours(), restoredHours);
+        assertEquals(file, StepsCsv.encode(new StepsRepository.History(restoredDays, restoredHours)));
+        assertEquals(3, refreshed.size());
+        assertEquals(resolved.get(2), refreshed.get(0));
+        assertEquals(resolved.get(3).replace("|700|1", "|0|0"), refreshed.get(1));
+        assertEquals(resolved.get(4), refreshed.get(2));
+    }
+
+    private static java.time.OffsetDateTime endpoint(String[] fields, int instant, int offset) {
+        return java.time.Instant.ofEpochSecond(Long.parseLong(fields[instant]), Long.parseLong(fields[instant + 1]))
+                .atOffset(java.time.ZoneOffset.ofTotalSeconds(Integer.parseInt(fields[offset])));
+    }
+
+    private static String insert(HourlySteps hour, String source) {
+        return "INSERT OR REPLACE INTO hourly_steps VALUES (%d,%d,%d,%d,%d,%d,%d,%d,'%s');".formatted(
+                hour.day(), hour.start().toEpochSecond(), hour.start().getNano(), hour.end().toEpochSecond(),
+                hour.end().getNano(), hour.start().getOffset().getTotalSeconds(), hour.end().getOffset().getTotalSeconds(),
+                hour.steps(), source);
+    }
+
     private static List<String> read(List<Entry> entries, String query, long first, long last)
             throws IOException, InterruptedException {
         var sql = new StringBuilder(StepQueries.CREATE_DAILY_STEPS).append(";\n");
