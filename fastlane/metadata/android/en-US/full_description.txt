@@ -4,7 +4,7 @@ In Classical Nahuatl, nemi means “to live, exist, or dwell,” and nenemi mean
 
 Nemi is a ridiculously lightweight step tracker powered by Android's Health Connect. The APK is under 0.1 MB. Set your own daily goal, check your progress, and browse past weeks to see your daily totals, weekly average, best day, and lifetime steps.
 
-From Health Connect, Nemi reads only steps recorded by this phone. Steps added by other apps or devices, such as smartwatches, are excluded.
+Nemi reads only the steps this phone records in Health Connect. Health Connect can also include steps from other apps and devices, such as smartwatches. That’s why its total may be higher than Nemi’s.
 
 Export your step history to a CSV backup or restore it from Settings. Nemi stores daily totals on your phone and never transmits your health data.
 
