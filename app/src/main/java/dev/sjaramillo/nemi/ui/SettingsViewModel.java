@@ -64,7 +64,9 @@ public final class SettingsViewModel {
             }
         }, decoded -> {
             steps.importDailySteps(decoded.dailySteps());
-            return context.getString(R.string.entries_imported, decoded.dailySteps().size(),
+            int message = decoded.hourlyRows() > 0
+                    ? R.string.entries_imported_with_hourly_detail : R.string.entries_imported;
+            return context.getString(message, decoded.dailySteps().size(),
                     decoded.ignoredRows());
         }));
     }

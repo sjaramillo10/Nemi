@@ -37,7 +37,7 @@ public class StepsCsvTest {
     }
 
     @Test
-    public void givenUnsortedTotalsFromBothSources_whenExporting_thenWritesTwoColumnsInAscendingDayOrder() {
+    public void givenUnsortedTotalsFromBothSources_whenExporting_thenWritesDailyRowsInAscendingDayOrder() {
         // Given
         var totals = List.of(new DailySteps(20, 200, true), new DailySteps(10, 100, false));
 
@@ -45,13 +45,13 @@ public class StepsCsvTest {
         var exported = StepsCsv.encode(totals);
 
         // Then
-        assertEquals("10,100\n20,200\n", exported);
+        assertEquals("period,start,end,steps\nday,1970-01-11,,100\nday,1970-01-21,,200\n", exported);
     }
 
     @Test
     public void givenValidAndInvalidCSVRows_whenImporting_thenMarksValidRowsAsBackupTotals() {
         // Given
-        var csv = "20,200\ninvalid\n10,-1\n30,300\n";
+        var csv = "20,50\n20,200\ninvalid\n10,-1\n30,300\n";
 
         // When
         var imported = StepsCsv.decode(csv);
@@ -62,5 +62,71 @@ public class StepsCsvTest {
             imported.dailySteps()
         );
         assertEquals(2, imported.ignoredRows());
+    }
+
+    @Test
+    public void givenNoTotals_whenExporting_thenWritesOnlyTheHeader() {
+        // Given
+        List<DailySteps> totals = List.of();
+
+        // When
+        var csv = StepsCsv.encode(totals);
+
+        // Then
+        assertEquals("period,start,end,steps\n", csv);
+    }
+
+    @Test
+    public void givenTimezoneChange_whenRestoringExport_thenPreservesCalendarDate() {
+        // Given
+        long day = LocalDate.of(2026, 12, 5).toEpochDay();
+        var originalZone = java.util.TimeZone.getDefault();
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/Los_Angeles"));
+            var csv = StepsCsv.encode(List.of(new DailySteps(day, 3200, false)));
+
+            // When
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Tokyo"));
+            var restored = StepsCsv.decode(csv);
+
+            // Then
+            assertEquals("period,start,end,steps\nday,2026-12-05,,3200\n", csv);
+            assertEquals(new StepsCsv.Import(List.of(new DailySteps(day, 3200, true)), 0, 0), restored);
+        } finally {
+            java.util.TimeZone.setDefault(originalZone);
+        }
+    }
+
+    @Test
+    public void givenMixedPeriods_whenRestoring_thenKeepsLastValidDailyTotalAndCountsSkippedRows() {
+        // Given
+        var csv = """
+                period,start,end,steps
+                day,2026-12-05,,100
+                hour,2026-12-05T23:30:00-08:00,2026-12-06T00:30:00-08:00,500
+                day,2026-12-05,,3200
+                day,2026-02-30,,100
+                day,2026-12-05,unexpected,400
+                day,2026-12-05,,-1
+                """;
+
+        // When
+        var restored = StepsCsv.decode(csv);
+
+        // Then
+        var expected = new DailySteps(LocalDate.of(2026, 12, 5).toEpochDay(), 3200, true);
+        assertEquals(new StepsCsv.Import(List.of(expected), 4, 1), restored);
+    }
+
+    @Test
+    public void givenOnlyHourlyDetail_whenRestoring_thenReportsSkippedHourWithoutCreatingDailyTotal() {
+        // Given
+        var csv = "period,start,end,steps\nhour,2026-12-05T09:00Z,2026-12-05T10:00Z,100\n";
+
+        // When
+        var restored = StepsCsv.decode(csv);
+
+        // Then
+        assertEquals(new StepsCsv.Import(List.of(), 1, 1), restored);
     }
 }
