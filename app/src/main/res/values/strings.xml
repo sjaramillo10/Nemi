@@ -23,7 +23,11 @@
 
     <string name="health_connect">Health Connect</string>
     <string name="health_connect_status">Health Connect status</string>
-    <string name="health_connect_description">Nemi reads step totals recorded by this phone through Health Connect. Each refresh checks up to the last 30 days, including today. For each date, Nemi uses the Health Connect total when one is available, even if it’s zero. Imported totals fill in dates without a Health Connect total.</string>
+    <string name="health_connect_description">Nemi reads only the steps this phone records in Health Connect.</string>
+    <string name="how_nemi_counts_steps">How Nemi counts steps</string>
+    <string name="details_expanded">Expanded</string>
+    <string name="details_collapsed">Collapsed</string>
+    <string name="health_connect_details">Health Connect can also include steps from other apps and devices, such as smartwatches. That’s why its total may be higher than Nemi’s.\n\nNemi checks up to the last 30 days, including today. If Health Connect has a total for a day, Nemi uses it, even if it’s zero. A CSV backup can fill in days with no Health Connect total.</string>
     <string name="health_connect_disconnected">Disconnected</string>
     <string name="health_connect_connected">Connected</string>
     <string name="learn_health_connect">Learn about Health Connect</string>

@@ -21,6 +21,7 @@ import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.ToggleButton;
 import dev.sjaramillo.nemi.R;
 import dev.sjaramillo.nemi.data.HealthConnectSyncState;
 import java.util.EnumMap;
@@ -101,7 +102,7 @@ final class SettingsScreen {
         healthCard = card(context, R.string.health_connect, colors);
         item(healthCard, label(context, context.getString(R.string.health_connect_description), colors.secondary(), 14));
         item(healthCard, healthStatus, 12);
-        item(healthCard, link(R.string.learn_health_connect, "https://developer.android.com/health-and-fitness/health-connect/get-started", "›"));
+        addHealthDetails();
         item(screen.content, healthCard, 16);
 
         var backup = card(context, R.string.backup, colors);
@@ -197,6 +198,35 @@ final class SettingsScreen {
         var bounds = new Rect();
         screen.scroll.offsetDescendantRectToMyCoords(healthCard, bounds);
         screen.scroll.smoothScrollTo(0, bounds.top - screen.scroll.getPaddingTop());
+    }
+
+    private void addHealthDetails() {
+        var details = column(context);
+        item(details, label(context, context.getString(R.string.health_connect_details), colors.secondary(), 14));
+        item(details, link(R.string.learn_health_connect, "https://support.google.com/android/answer/16786157", "↗"));
+        details.setVisibility(View.GONE);
+
+        var toggle = new ToggleButton(context);
+        String title = context.getString(R.string.how_nemi_counts_steps);
+        toggle.setTextOff(title + "  ▾");
+        toggle.setTextOn(title + "  ▴");
+        toggle.setText(toggle.getTextOff());
+        toggle.setContentDescription(title);
+        toggle.setStateDescription(context.getString(R.string.details_collapsed));
+        toggle.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        toggle.setAllCaps(false);
+        toggle.setTextSize(14);
+        toggle.setTextColor(colors.accent());
+        toggle.setMinHeight(dp(context, 48));
+        toggle.setBackground(ripple(context, colors.accent(), 8, null));
+        toggle.setStateListAnimator(null);
+        pad(toggle, 0, 8);
+        toggle.setOnCheckedChangeListener((button, expanded) -> {
+            details.setVisibility(expanded ? View.VISIBLE : View.GONE);
+            button.setStateDescription(context.getString(expanded ? R.string.details_expanded : R.string.details_collapsed));
+        });
+        item(healthCard, toggle);
+        item(healthCard, details);
     }
 
     private void bindHealthStatus(HealthConnectSyncState status) {
