@@ -91,7 +91,7 @@ public class StepsCsvTest {
 
             // Then
             assertEquals("period,start,end,steps\nday,2026-12-05,,3200\n", csv);
-            assertEquals(new StepsCsv.Import(List.of(new DailySteps(day, 3200, true)), 0, 0), restored);
+            assertEquals(new StepsCsv.Import(List.of(new DailySteps(day, 3200, true)), List.of(), 0), restored);
         } finally {
             java.util.TimeZone.setDefault(originalZone);
         }
@@ -115,11 +115,13 @@ public class StepsCsvTest {
 
         // Then
         var expected = new DailySteps(LocalDate.of(2026, 12, 5).toEpochDay(), 3200, true);
-        assertEquals(new StepsCsv.Import(List.of(expected), 4, 1), restored);
+        assertEquals(List.of(expected), restored.dailySteps());
+        assertEquals(1, restored.hours().size());
+        assertEquals(3, restored.ignoredRows());
     }
 
     @Test
-    public void givenOnlyHourlyDetail_whenRestoring_thenReportsSkippedHourWithoutCreatingDailyTotal() {
+    public void givenOnlyHourlyDetail_whenRestoring_thenRestoresHourWithoutCreatingDailyTotal() {
         // Given
         var csv = "period,start,end,steps\nhour,2026-12-05T09:00Z,2026-12-05T10:00Z,100\n";
 
@@ -127,6 +129,26 @@ public class StepsCsvTest {
         var restored = StepsCsv.decode(csv);
 
         // Then
-        assertEquals(new StepsCsv.Import(List.of(), 1, 1), restored);
+        assertEquals(List.of(), restored.dailySteps());
+        assertEquals(100, restored.hours().get(0).steps());
+        assertEquals(0, restored.ignoredRows());
+    }
+    @Test
+    public void givenRepeatedClockHours_whenRoundTripping_thenPreservesInstantsOffsetsAndRecordedZero() {
+        // Given
+        String csv = """
+                period,start,end,steps
+                day,2026-11-01,,3200
+                hour,2026-11-01T01:00:00-07:00,2026-11-01T01:00:00-08:00,700
+                hour,2026-11-01T01:00:00-08:00,2026-11-01T02:00:00-08:00,0
+                """;
+
+        // When
+        var imported = StepsCsv.decode(csv + "hour,2026-11-01T09:00Z,2026-11-01T10:00Z,-1\n");
+        var exported = StepsCsv.encode(new StepsRepository.History(imported.dailySteps(), imported.hours()));
+
+        // Then
+        assertEquals(csv, exported);
+        assertEquals(1, imported.ignoredRows());
     }
 }

@@ -84,10 +84,6 @@ public final class StepsRepository {
                 .atOffset(ZoneOffset.ofTotalSeconds(rows.getInt(offset)));
     }
 
-    public void importDailySteps(List<DailySteps> days) {
-        importHistory(days, List.of());
-    }
-
     public void importHistory(List<DailySteps> days, List<HourlySteps> hours) {
         write(connection -> {
             insertAll(connection, days.stream().map(day -> new Entry(day.day(), day.steps())).toList(), "BACKUP");

@@ -63,11 +63,9 @@ public final class SettingsViewModel {
                 return StepsCsv.decode(new String(input.readAllBytes(), StandardCharsets.UTF_8));
             }
         }, decoded -> {
-            steps.importDailySteps(decoded.dailySteps());
-            int message = decoded.hourlyRows() > 0
-                    ? R.string.entries_imported_with_hourly_detail : R.string.entries_imported;
-            return context.getString(message, decoded.dailySteps().size(),
-                    decoded.ignoredRows());
+            steps.importHistory(decoded.dailySteps(), decoded.hours());
+            return context.getString(R.string.entries_imported, decoded.dailySteps().size(),
+                    decoded.hours().size(), decoded.ignoredRows());
         }));
     }
 
@@ -75,7 +73,7 @@ public final class SettingsViewModel {
         if (!startFileOperation()) {
             return;
         }
-        finishFileOperation(backup.exportFile(() -> steps.getAll(), totals -> {
+        finishFileOperation(backup.exportFile(steps::snapshot, totals -> {
             String csv = StepsCsv.encode(totals);
             try (var output = context.getContentResolver().openOutputStream(uri)) {
                 if (output == null) {

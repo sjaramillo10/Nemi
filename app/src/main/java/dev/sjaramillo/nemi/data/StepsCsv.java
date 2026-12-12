@@ -1,6 +1,11 @@
 package dev.sjaramillo.nemi.data;
 
 import java.time.LocalDate;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
+import java.util.ArrayList;
 import java.time.format.DateTimeParseException;
 import java.util.Comparator;
 import java.util.List;
@@ -11,26 +16,38 @@ public final class StepsCsv {
 
     private StepsCsv() {}
 
-    public record Import(List<DailySteps> dailySteps, int ignoredRows, int hourlyRows) {}
+    public record Import(List<DailySteps> dailySteps, List<HourlySteps> hours, int ignoredRows) {}
 
     public static String fileName(LocalDate date) {
         return "Nemi_" + date + ".csv";
     }
 
     public static String encode(List<DailySteps> entries) {
+        return encode(new StepsRepository.History(entries, List.of()));
+    }
+
+    public static String encode(StepsRepository.History history) {
         var csv = new StringBuilder(HEADER).append('\n');
-        entries.stream()
-                .filter(entry -> DailySteps.isSupportedDay(entry.day()))
-                .sorted(Comparator.comparingLong(DailySteps::day))
-                .forEach(entry -> csv.append("day,").append(LocalDate.ofEpochDay(entry.day())).append(",,")
-                        .append(Math.max(entry.steps(), 0)).append('\n'));
+        var dates = new TreeMap<Long, List<String>>();
+        for (var entry : history.days()) {
+            if (DailySteps.isSupportedDay(entry.day())) {
+                dates.computeIfAbsent(entry.day(), ignored -> new ArrayList<>()).add(
+                        "day," + LocalDate.ofEpochDay(entry.day()) + ",," + Math.max(entry.steps(), 0));
+            }
+        }
+        var format = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
+        history.hours().stream().sorted(Comparator.comparing(hour -> hour.start().toInstant()))
+                .forEach(hour -> dates.computeIfAbsent(hour.day(), ignored -> new ArrayList<>()).add(
+                        "hour," + format.format(hour.start()) + "," + format.format(hour.end()) + "," + hour.steps()));
+        dates.values().forEach(rows -> rows.forEach(row -> csv.append(row).append('\n')));
         return csv.toString();
     }
 
     public static Import decode(String csv) {
         var entries = new TreeMap<Long, DailySteps>();
         int ignored = 0;
-        int hourly = 0;
+        record Interval(Instant start, Instant end) {}
+        var hours = new HashMap<Interval, HourlySteps>();
         boolean firstRow = true;
         for (String line : csv.split("\\r\\n|\\r|\\n", -1)) {
             if (trim(line).isEmpty()) {
@@ -51,7 +68,13 @@ public final class StepsCsv {
                     day = LocalDate.parse(trim(cells[1])).toEpochDay();
                 } else {
                     if (cells.length == 4 && period.equals("hour")) {
-                        hourly++;
+                        var start = OffsetDateTime.parse(trim(cells[1]));
+                        var end = OffsetDateTime.parse(trim(cells[2]));
+                        long count = Long.parseLong(trim(cells[3]));
+                        if (start.isBefore(end) && DailySteps.isSupportedDay(start.toLocalDate().toEpochDay()) && count >= 0) {
+                            hours.put(new Interval(start.toInstant(), end.toInstant()), new HourlySteps(start, end, count, true));
+                            continue;
+                        }
                     }
                     ignored++;
                     continue;
@@ -66,7 +89,8 @@ public final class StepsCsv {
             }
             ignored++;
         }
-        return new Import(List.copyOf(entries.values()), ignored, hourly);
+        return new Import(List.copyOf(entries.values()), hours.values().stream()
+                .sorted(Comparator.comparing(hour -> hour.start().toInstant())).toList(), ignored);
     }
 
     private static String trim(String value) {

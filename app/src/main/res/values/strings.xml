@@ -9,12 +9,11 @@
     <string name="backup">Backup</string>
     <string name="about">About</string>
     <string name="export_title">Export CSV</string>
-    <string name="export_summary">Save daily steps as a CSV file</string>
+    <string name="export_summary">Save daily totals and hourly steps as a CSV file</string>
     <string name="import_title">Import CSV</string>
-    <string name="import_summary">Restore daily steps from a CSV file</string>
+    <string name="import_summary">Restore daily totals and hourly steps from a CSV file</string>
     <string name="data_exported">Data exported.</string>
-    <string name="entries_imported_with_hourly_detail">Daily entries imported: %1$d. Rows ignored: %2$d. Hourly detail could not be restored.</string>
-    <string name="entries_imported">%1$d entries imported; %2$d invalid rows ignored.</string>
+    <string name="entries_imported">Days restored: %1$d. Hours restored: %2$d. Rows ignored: %3$d.</string>
     <string name="error_file">Error accessing the file: %s</string>
     <string name="daily_step_goal">Daily step goal</string>
     <string name="about_app_version">App version %s</string>
@@ -37,7 +36,7 @@
     <string name="check_health_connect_status">Check Health Connect status in Settings.</string>
     <string name="health_connect_syncing">Refreshing phone steps…</string>
     <string name="health_connect_error">Unable to refresh phone steps. Check Health Connect and try again.</string>
-    <string name="health_connect_privacy_policy">Nemi reads step data recorded by this phone through Health Connect. It stores daily totals only on this device to show recent history and statistics. Nemi does not write Health Connect data and does not transmit your health data.</string>
+    <string name="health_connect_privacy_policy">Nemi reads step data recorded by this phone through Health Connect. It stores daily totals and available hourly steps on this device. You can export both to a CSV file in Settings. Nemi does not write Health Connect data and does not transmit your health data.</string>
 
     <string name="health_connect_update_required">This Android build needs SDK Extension 20 or later to record phone steps in Health Connect. Check for a system update, or import a CSV backup in Settings.</string>
     <string name="health_connect_no_step_counter">Android exposes no step counter on this device. To view existing steps, import a CSV backup in Settings.</string>
