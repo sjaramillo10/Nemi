@@ -101,7 +101,7 @@ public class HomeUiStateTest {
         assertEquals(List.of(backup, CURRENT), refreshed.week().days().stream()
                 .map(WeekDay::total).filter(java.util.Objects::nonNull).toList());
         assertEquals(new HomeUiState(refreshed.date(), refreshed.week(), refreshed.today(), refreshed.goal(),
-                HealthConnectSyncState.Error, refreshed.bestDay(), refreshed.lifetimeSteps()), failed);
+                HealthConnectSyncState.Error, refreshed.bestDay(), refreshed.lifetimeSteps(), null), failed);
     }
 
     @Test
@@ -367,7 +367,7 @@ public class HomeUiStateTest {
 
     private static HomeUiState state(DailySteps entry, int goal, HealthConnectSyncState sync) {
         var week = new WeekSelection().range(TODAY, SUNDAY).withEntries(entry == null ? List.of() : List.of(entry));
-        return new HomeUiState(TODAY, week, entry, goal, sync, null, null);
+        return new HomeUiState(TODAY, week, entry, goal, sync, null, null, null);
     }
 
     private static final class Fixture {
@@ -410,6 +410,7 @@ public class HomeUiStateTest {
                     .toList();
         }
 
+        @Override public List<dev.sjaramillo.nemi.data.HourlySteps> readHours(LocalDate start, LocalDate end) { return List.of(); }
         @Override public StepHistoryStats historyStats() {
             statsReads++;
             return new StepHistoryStats(entries.stream().mapToLong(DailySteps::steps).sum(),

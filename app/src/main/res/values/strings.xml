@@ -75,4 +75,7 @@
     <string name="week_average">Daily average</string>
     <string name="steps_per_day">steps per day</string>
     <string name="no_recorded_steps">No recorded steps</string>
+    <string name="day_hint">Tap a day to see step details.</string>
+    <string name="show_day_details">Show day details</string>
+    <string name="day_details">Day details</string>
 </resources>

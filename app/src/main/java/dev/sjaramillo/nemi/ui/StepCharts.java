@@ -86,7 +86,7 @@ final class StepCharts {
     }
 
     static View weekChart(Context context, HomeUiState state, Palette colors,
-            Runnable onPreviousWeek, Runnable onNextWeek) {
+            Runnable onPreviousWeek, Runnable onNextWeek, java.util.function.Consumer<LocalDate> onDay) {
         Locale locale = context.getResources().getConfiguration().getLocales().get(0);
         var week = state.week();
         long maximum = week.scaleMaximum(state.goal());
@@ -117,10 +117,11 @@ final class StepCharts {
         var bars = row(context);
         bars.setMinimumWidth(dp(context, 294));
         for (WeekDay day : week.days()) {
-            weighted(bars, weekBar(context, day, state.date(), locale, maximum, state.goal(), colors));
+            weighted(bars, weekBar(context, day, state.date(), locale, maximum, state.goal(), colors, () -> onDay.accept(day.date())));
         }
         scroller.addView(bars, new FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT));
         item(card, scroller, 12);
+        item(card, label(context, context.getString(R.string.day_hint), colors.secondary(), 13, 400, true), 8);
         item(card, divider(context, colors), 12, dp(context, 1));
         item(card, metricPair(context, colors,
                 stepMetric(context, R.string.week_total, numbers.format(week.total()), unit, colors),
@@ -175,7 +176,7 @@ final class StepCharts {
     }
 
     private static View weekBar(Context context, WeekDay day, LocalDate today, Locale locale,
-            long maximum, int goal, Palette colors) {
+            long maximum, int goal, Palette colors, Runnable onClick) {
         Long steps = day.total() == null ? null : day.total().steps();
         boolean reached = steps != null && steps >= goal;
         String date = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)
@@ -194,6 +195,20 @@ final class StepCharts {
             description.add(context.getString(R.string.from_backup));
         }
         var bar = column(context);
+        var background = new TypedValue();
+        context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, background, true);
+        bar.setBackgroundResource(background.resourceId);
+        bar.setOnClickListener(ignored -> onClick.run());
+        bar.setFocusable(true);
+        bar.setDefaultFocusHighlightEnabled(true);
+        bar.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName("android.widget.Button");
+                info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
+                        AccessibilityNodeInfo.ACTION_CLICK, context.getString(R.string.show_day_details)));
+            }
+        });
         bar.setScreenReaderFocusable(true);
         bar.setContentDescription(description.toString());
         pad(bar, 2, 4);
