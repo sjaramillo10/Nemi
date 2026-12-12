@@ -35,13 +35,6 @@ public final class HealthConnectSyncCoordinator {
 
     HealthConnectSyncCoordinator(Supplier<PhoneStepsDataSource.Access> checkAccess,
             Supplier<CompletableFuture<HealthConnectStepCacheSynchronizer.Window>> readWindow,
-            Consumer<HealthConnectStepCacheSynchronizer.Window> replaceWindow,
-            Executor worker, Executor main) {
-        this(checkAccess, readWindow, (window, gate) -> gate.commit(() -> replaceWindow.accept(window)), worker, main);
-    }
-
-    private HealthConnectSyncCoordinator(Supplier<PhoneStepsDataSource.Access> checkAccess,
-            Supplier<CompletableFuture<HealthConnectStepCacheSynchronizer.Window>> readWindow,
             Replacement replaceWindow, Executor worker, Executor main) {
         this.checkAccess = checkAccess;
         this.readWindow = readWindow;

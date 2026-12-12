@@ -137,6 +137,26 @@ public class HealthConnectSyncCoordinatorTest {
         assertEquals(HealthConnectSyncState.Ready, coordinator.state());
     }
 
+    @Test
+    public void givenCancellationDuringReplacement_whenCommitting_thenRejectsStagedChanges() {
+        // Given
+        var synced = new AtomicBoolean();
+        var cancel = new java.util.concurrent.atomic.AtomicReference<Runnable>();
+        var coordinator = new HealthConnectSyncCoordinator(() -> PhoneStepsDataSource.Access.Available,
+                HealthConnectSyncCoordinatorTest::completedWindow, (window, gate) -> {
+                    cancel.get().run();
+                    assertFalse(gate.commit(() -> synced.set(true)));
+                }, Runnable::run, Runnable::run);
+        cancel.set(coordinator::cancel);
+
+        // When
+        coordinator.refresh();
+
+        // Then
+        assertFalse(synced.get());
+        assertFalse(coordinator.isActive());
+    }
+
     private static CompletableFuture<HealthConnectStepCacheSynchronizer.Window> completedWindow() {
         return CompletableFuture.completedFuture(
                 new HealthConnectStepCacheSynchronizer.Window(DAY.minusDays(29), DAY, ZoneOffset.UTC, Map.of(), java.util.List.of()));
@@ -144,7 +164,7 @@ public class HealthConnectSyncCoordinatorTest {
 
     private static HealthConnectSyncCoordinator coordinator(Supplier<PhoneStepsDataSource.Access> access,
             Supplier<CompletableFuture<HealthConnectStepCacheSynchronizer.Window>> reader, Runnable write) {
-        return new HealthConnectSyncCoordinator(access, reader, ignored -> write.run(),
+        return new HealthConnectSyncCoordinator(access, reader, (window, gate) -> gate.commit(write),
                 Runnable::run, Runnable::run);
     }
 }
