@@ -32,7 +32,7 @@ public class DailyStepsResolutionTest {
         // Then
         assertEquals(List.of(new DailySteps(10, 0, false), new DailySteps(11, 500, false),
                 new DailySteps(12, 4200, true)), resolved);
-        assertEquals("10,0\n11,500\n12,4200\n", StepsCsv.encode(resolved));
+        assertEquals("period,start,end,steps\nday,1970-01-11,,0\nday,1970-01-12,,500\nday,1970-01-13,,4200\n", StepsCsv.encode(resolved));
     }
 
     @Test
