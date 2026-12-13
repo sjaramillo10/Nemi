@@ -110,7 +110,7 @@ final class NemiRoute {
         this.activity = activity;
         this.home = home;
         this.settings = settings;
-        celebration = new TodayGoalCelebration(preferences);
+        celebration = new TodayGoalCelebration(preferences, LocalDate::now);
         navigation = new SettingsTransition(saved != null && saved.getBoolean("settings"));
         layers = new FrameLayout(activity) {
             @Override public boolean onInterceptTouchEvent(MotionEvent event) {
@@ -236,12 +236,13 @@ final class NemiRoute {
 
     void saveState(Bundle out) {
         rememberScroll();
-        out.putBoolean("settings", navigation.saveSettings());
+        boolean restoreSettings = navigation.saveSettings();
+        out.putBoolean("settings", restoreSettings);
         out.putBoolean("privacy", showPrivacy);
         out.putBoolean("revealHealthConnect", revealHealthConnect);
         out.putBoolean("openedFromHealthConnect", openedFromHealthConnect);
         out.putInt("homeScroll", homeScroll);
-        out.putInt("settingsScroll", settingsScroll);
+        out.putInt("settingsScroll", restoreSettings ? settingsScroll : 0);
         if (todayProgress.date() != null) {
             out.putLong("ringDate", todayProgress.date().toEpochDay());
             out.putFloat("ringFill", todayProgress.displayed());
@@ -294,6 +295,9 @@ final class NemiRoute {
     private void closeSettings() {
         if (!navigation.close(settingsDirection())) {
             return;
+        }
+        if (settingsScreen != null) {
+            settingsScreen.stopInteraction();
         }
         revealHealthConnect = false;
         settings.dismissFileMessage();

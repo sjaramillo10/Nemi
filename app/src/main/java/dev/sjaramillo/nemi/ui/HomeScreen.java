@@ -73,12 +73,11 @@ final class HomeScreen {
     void restoreFocus(boolean fromHealthConnect) {
         if (!screen.root.isInTouchMode()) {
             var bounds = new Rect();
-            if (fromHealthConnect && healthAction.getGlobalVisibleRect(bounds)
-                    && bounds.top >= screen.scroll.getPaddingTop()) {
-                healthAction.requestFocus();
-            } else {
-                screen.action.requestFocus();
+            if (fromHealthConnect && healthAction.isShown() && healthAction.getGlobalVisibleRect(bounds)
+                    && bounds.top >= screen.scroll.getPaddingTop() && healthAction.requestFocus()) {
+                return;
             }
+            screen.action.requestFocus();
         }
     }
 

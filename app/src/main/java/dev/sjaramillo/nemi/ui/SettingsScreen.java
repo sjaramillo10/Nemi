@@ -15,6 +15,7 @@ import android.text.method.LinkMovementMethod;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
@@ -48,14 +49,15 @@ final class SettingsScreen {
     private final TextView version;
     private final LinearLayout healthCard;
     private SettingsUiState previous;
+    private boolean acceptingActions = true;
 
     SettingsScreen(Context context, Palette colors, Runnable onBack, Runnable onConnect,
             Runnable onRetry, IntConsumer onAdjustGoal, Consumer<AppTheme> onSetTheme,
             Runnable onImport, Runnable onExport, Runnable onDismissFileMessage) {
         this.context = context;
         this.colors = colors;
-        this.onConnect = onConnect;
-        this.onRetry = onRetry;
+        this.onConnect = () -> runAction(onConnect);
+        this.onRetry = () -> runAction(onRetry);
         screen = new ScreenLayout(context, colors, R.string.settings_title, R.drawable.ic_back,
                 R.string.back, true, onBack);
         goal = label(context, "", colors.text(), 24, 600, true);
@@ -68,7 +70,8 @@ final class SettingsScreen {
         liveRegion(working);
         result = label(context, "", colors.text());
         liveRegion(result);
-        dismiss = action(context, context.getString(R.string.dismiss_result), colors, onDismissFileMessage);
+        dismiss = action(context, context.getString(R.string.dismiss_result), colors,
+                () -> runAction(onDismissFileMessage));
         version = label(context, "", colors.secondary(), 13, 400, true);
 
         var goalCard = card(context, R.string.daily_step_goal, colors);
@@ -183,6 +186,21 @@ final class SettingsScreen {
         }
     }
 
+    void stopInteraction() {
+        // The exiting panel stays drawable, so retire input without changing the buttons' appearance.
+        acceptingActions = false;
+        screen.root.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        screen.root.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        screen.root.clearFocus();
+        screen.root.cancelPendingInputEvents();
+    }
+
+    private void runAction(Runnable action) {
+        if (acceptingActions) {
+            action.run();
+        }
+    }
+
     void revealHealthConnect() {
         var scroll = screen.scroll;
         scroll.post(() -> {
@@ -287,7 +305,7 @@ final class SettingsScreen {
         button.setTextColor(colors.text());
         button.setTextSize(15);
         button.setIncludeFontPadding(false);
-        button.setOnClickListener(view -> onSetTheme.accept(theme));
+        button.setOnClickListener(view -> runAction(() -> onSetTheme.accept(theme)));
         return button;
     }
 
@@ -308,18 +326,18 @@ final class SettingsScreen {
         var arrow = label(context, "›", colors.secondary(), 22);
         arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         row.addView(arrow);
-        row.setOnClickListener(view -> onClick.run());
+        row.setOnClickListener(view -> runAction(onClick));
         return row;
     }
 
     private Button link(int title, String url, String arrow) {
-        var button = action(context, context.getString(title) + "  " + arrow, colors, () -> {
+        var button = action(context, context.getString(title) + "  " + arrow, colors, () -> runAction(() -> {
             try {
                 context.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
             } catch (ActivityNotFoundException ignored) {
                 // A browser is optional on the device.
             }
-        });
+        }));
         button.setTextSize(14);
         pad(button, 0, 8);
         return button;
@@ -327,7 +345,7 @@ final class SettingsScreen {
 
     private Button goalButton(int amount, IntConsumer onAdjust) {
         boolean increasing = amount > 0;
-        var button = action(context, increasing ? "+" : "−", colors, () -> onAdjust.accept(amount));
+        var button = action(context, increasing ? "+" : "−", colors, () -> runAction(() -> onAdjust.accept(amount)));
         button.setContentDescription(context.getString(
                 increasing ? R.string.increase_goal : R.string.decrease_goal, Math.abs(amount)));
         button.setTextSize(24);
@@ -337,7 +355,7 @@ final class SettingsScreen {
             private long delay;
 
             @Override public void run() {
-                if (button.isAttachedToWindow() && button.isEnabled() && button.isPressed()) {
+                if (acceptingActions && button.isAttachedToWindow() && button.isEnabled() && button.isPressed()) {
                     onAdjust.accept(amount);
                     button.postDelayed(this, delay);
                     delay = nextGoalRepeatDelay(delay);
@@ -358,8 +376,10 @@ final class SettingsScreen {
             return false;
         });
         button.setOnLongClickListener(view -> {
-            onAdjust.accept(amount);
-            repeat.start();
+            runAction(() -> {
+                onAdjust.accept(amount);
+                repeat.start();
+            });
             return true;
         });
         return button;
