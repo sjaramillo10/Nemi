@@ -2,22 +2,30 @@ package dev.sjaramillo.nemi.ui;
 
 import static org.junit.Assert.*;
 
+import dev.sjaramillo.nemi.ui.SettingsTransition.Frame;
 import org.junit.Test;
 
 public final class SettingsTransitionTest {
     @Test
-    public void givenLeftEdgeSwipe_whenCommitted_thenClosesFromCurrentOffset() {
+    public void givenLeftEdgeSwipe_whenCommitted_thenFadesFromTheCurrentPreview() {
         // Given
         var transition = new SettingsTransition(true);
         transition.startBack(1);
         transition.progressBack(0.4f);
+        var preview = transition.frame();
 
         // When
         transition.close(1);
 
         // Then
-        assertEquals(0.4f, transition.offset(), 0f);
-        assertEquals(1f, transition.destination(), 0f);
+        assertEquals(preview, transition.frame());
+        assertEquals(0.014f, preview.offset(), 0.0001f);
+        assertEquals(0.4f, preview.preview(), 0f);
+        assertEquals(1f, preview.opacity(), 0f);
+        assertEquals(new Frame(0.085f, 1f, 0f), transition.destination());
+        var halfway = preview.toward(transition.destination(), 0.5f);
+        assertEquals(0.7f, halfway.preview(), 0.0001f);
+        assertEquals(0.5f, halfway.opacity(), 0f);
         assertFalse(transition.saveSettings());
         assertTrue(transition.coversHome());
         transition.finish();
@@ -35,12 +43,13 @@ public final class SettingsTransitionTest {
         transition.cancelBack();
 
         // Then
-        assertEquals(-0.65f, transition.offset(), 0f);
-        assertEquals(0f, transition.destination(), 0f);
+        assertEquals(-0.02275f, transition.frame().offset(), 0.0001f);
+        assertEquals(0.65f, transition.frame().preview(), 0f);
+        assertEquals(Frame.REST, transition.destination());
         assertTrue(transition.saveSettings());
         transition.finish();
         assertEquals(SettingsTransition.Phase.SETTINGS, transition.phase());
-        assertEquals(0f, transition.offset(), 0f);
+        assertEquals(Frame.REST, transition.frame());
     }
 
     @Test
@@ -54,8 +63,8 @@ public final class SettingsTransitionTest {
         transition.close(1);
 
         // Then
-        assertEquals(-0.4f, transition.offset(), 0f);
-        assertEquals(-1f, transition.destination(), 0f);
+        assertEquals(-0.014f, transition.frame().offset(), 0.0001f);
+        assertEquals(new Frame(-0.085f, 1f, 0f), transition.destination());
     }
 
     @Test
@@ -63,7 +72,8 @@ public final class SettingsTransitionTest {
         // Given
         var transition = new SettingsTransition(true);
         transition.close(1);
-        transition.moveTo(0.25f);
+        var exit = new Frame(0.25f, 0f, 1f);
+        transition.moveTo(exit);
 
         // When
         boolean started = transition.startBack(-1);
@@ -75,8 +85,8 @@ public final class SettingsTransitionTest {
         assertFalse(started);
         assertFalse(closed);
         assertFalse(cancelled);
-        assertEquals(0.25f, transition.offset(), 0f);
-        assertEquals(1f, transition.destination(), 0f);
+        assertEquals(exit, transition.frame());
+        assertEquals(new Frame(1f, 0f, 1f), transition.destination());
     }
 
     @Test
@@ -84,16 +94,39 @@ public final class SettingsTransitionTest {
         // Given
         var transition = new SettingsTransition(false);
         transition.open(1);
-        transition.moveTo(0.25f);
+        var entry = new Frame(0.25f, 0f, 1f);
+        transition.moveTo(entry);
 
         // When
         transition.startBack(-1);
         transition.progressBack(0f);
 
         // Then
-        assertEquals(0.25f, transition.offset(), 0f);
+        assertEquals(entry, transition.frame());
         transition.progressBack(0.5f);
-        assertEquals(-0.375f, transition.offset(), 0f);
+        assertEquals(0.1075f, transition.frame().offset(), 0.0001f);
+        assertEquals(0.5f, transition.frame().preview(), 0f);
+    }
+
+    @Test
+    public void givenCancellationIsSettling_whenSwipeRestarts_thenContinuesFromTheCurrentScale() {
+        // Given
+        var transition = new SettingsTransition(true);
+        transition.startBack(1);
+        transition.progressBack(0.8f);
+        transition.cancelBack();
+        var settling = transition.frame().toward(transition.destination(), 0.5f);
+        transition.moveTo(settling);
+
+        // When
+        transition.startBack(-1);
+        transition.progressBack(0f);
+
+        // Then
+        assertEquals(settling, transition.frame());
+        transition.progressBack(1f);
+        assertEquals(-0.035f, transition.frame().offset(), 0.0001f);
+        assertEquals(1f, transition.frame().preview(), 0f);
     }
 
     @Test
@@ -111,6 +144,6 @@ public final class SettingsTransitionTest {
         // Then
         assertEquals(SettingsTransition.Phase.SETTINGS, opened);
         assertEquals(SettingsTransition.Phase.HOME, transition.phase());
-        assertEquals(0f, transition.offset(), 0f);
+        assertEquals(Frame.REST, transition.frame());
     }
 }

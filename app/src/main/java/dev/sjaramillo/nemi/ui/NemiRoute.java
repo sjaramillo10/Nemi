@@ -13,10 +13,14 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.Outline;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewOutlineProvider;
 import android.view.ViewTreeObserver;
 import android.view.WindowInsetsController;
 import android.view.animation.PathInterpolator;
@@ -43,6 +47,8 @@ final class NemiRoute {
     private final SettingsTransition navigation;
     private final FrameLayout layers;
     private final FrameLayout homeLayer;
+    private final ColorDrawable homeScrim = new ColorDrawable(Color.BLACK);
+    private final PathInterpolator backPreview = new PathInterpolator(0.1f, 0.1f, 0f, 1f);
     private final TodayProgress todayProgress;
     private final TodayRingMotion ringMotion;
     private final TodayGoalCelebration celebration;
@@ -50,17 +56,19 @@ final class NemiRoute {
     private final Runnable splashTimeout = this::finishLaunch;
     private final OnBackAnimationCallback settingsBack = new OnBackAnimationCallback() {
         @Override public void onBackStarted(BackEvent event) {
-            if (navigation.startBack(event.getSwipeEdge() == BackEvent.EDGE_RIGHT ? -1 : 1)) {
+            int edge = event.getSwipeEdge();
+            if ((edge == BackEvent.EDGE_LEFT || edge == BackEvent.EDGE_RIGHT)
+                    && navigation.startBack(edge == BackEvent.EDGE_RIGHT ? -1 : 1)) {
                 cancelSettingsAnimation();
             }
         }
 
         @Override public void onBackProgressed(BackEvent event) {
             if (ValueAnimator.areAnimatorsEnabled()) {
-                navigation.progressBack(event.getProgress());
+                navigation.progressBack(backPreview.getInterpolation(event.getProgress()));
                 positionSettings();
             } else if (navigation.phase() == SettingsTransition.Phase.SWIPING) {
-                navigation.moveTo(0);
+                navigation.moveTo(SettingsTransition.Frame.REST);
                 positionSettings();
             }
         }
@@ -131,6 +139,8 @@ final class NemiRoute {
                 return navigation.coversHome() || super.onTouchEvent(event);
             }
         };
+        homeScrim.setAlpha(0);
+        homeLayer.setForeground(homeScrim);
         layers.addView(homeLayer, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         layers.addOnLayoutChangeListener((view, left, top, right, bottom,
                 oldLeft, oldTop, oldRight, oldBottom) -> positionSettings());
@@ -295,26 +305,39 @@ final class NemiRoute {
     }
 
     private void positionSettings() {
+        var frame = navigation.frame();
+        float depth = frame.preview() * frame.opacity();
+        float homeScale = 1f - 0.025f * depth;
+        homeLayer.setScaleX(homeScale);
+        homeLayer.setScaleY(homeScale);
+        homeScrim.setAlpha(Math.round(38f * depth));
         if (settingsScreen != null) {
-            settingsScreen.root().setTranslationX(navigation.offset() * layers.getWidth());
+            var panel = settingsScreen.root();
+            float scale = 1f - 0.1f * frame.preview();
+            panel.setTranslationX(frame.offset() * layers.getWidth());
+            panel.setScaleX(scale);
+            panel.setScaleY(scale);
+            panel.setAlpha(frame.opacity());
+            panel.setClipToOutline(frame.preview() > 0f);
+            panel.invalidateOutline();
         }
     }
 
     private void settleSettings() {
         cancelSettingsAnimation();
-        float from = navigation.offset();
-        float to = navigation.destination();
-        if (from == to || !ValueAnimator.areAnimatorsEnabled()) {
+        var from = navigation.frame();
+        var to = navigation.destination();
+        if (from.equals(to) || !ValueAnimator.areAnimatorsEnabled()) {
             finishSettingsTransition();
             return;
         }
-        var animator = ValueAnimator.ofFloat(from, to);
+        var animator = ValueAnimator.ofFloat(0f, 1f);
         settingsAnimation = animator;
-        float distance = Math.min(1f, Math.abs(to - from));
+        float distance = Math.min(1f, from.distanceTo(to));
         animator.setDuration(Math.max(80, Math.round(SETTINGS_DURATION_MS * distance)));
         animator.setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f));
         animator.addUpdateListener(frame -> {
-            navigation.moveTo((float) frame.getAnimatedValue());
+            navigation.moveTo(from.toward(to, frame.getAnimatedFraction()));
             positionSettings();
         });
         animator.addListener(new AnimatorListenerAdapter() {
@@ -377,6 +400,7 @@ final class NemiRoute {
                 controller.setSystemBarsAppearance(dark ? 0 : lightBars, lightBars);
             }
             palette = colors;
+            layers.setBackgroundColor(colors.background());
         }
         boolean covered = navigation.coversHome();
         homeLayer.setImportantForAccessibility(covered
@@ -402,12 +426,14 @@ final class NemiRoute {
             homeScreen.bind(homeState, todayProgress.displayed());
         }
         if (covered) {
-            renderSettings(settingsState, colors, themeChanged);
-            positionSettings();
+            if (navigation.phase() != SettingsTransition.Phase.CLOSING) {
+                renderSettings(settingsState, colors, themeChanged);
+            }
         } else if (settingsScreen != null) {
             layers.removeView(settingsScreen.root());
             settingsScreen = null;
         }
+        positionSettings();
         setSettingsBackRegistered(covered);
         updateDialog(settingsState, homeState.detail(), colors, themeChanged);
         layers.invalidate();
@@ -448,6 +474,13 @@ final class NemiRoute {
                             EXPORT_DOCUMENT, StepsCsv.fileName(LocalDate.now())),
                     settings::dismissFileMessage);
             settingsScreen.bind(state);
+            float cornerRadius = AppComponents.dp(activity, 28);
+            settingsScreen.root().setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View view, Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(),
+                            cornerRadius * navigation.frame().preview());
+                }
+            });
             layers.addView(settingsScreen.root(), new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
             settingsScreen.root().requestApplyInsets();
             settingsScreen.restoreScroll(settingsScroll);

@@ -1,13 +1,32 @@
 package dev.sjaramillo.nemi.ui;
 
-/** Settings position in signed screen widths, with zero meaning fully open. */
 final class SettingsTransition {
     enum Phase { HOME, OPENING, SETTINGS, SWIPING, CANCELLING, CLOSING }
 
+    // Offset is measured in signed screen widths, and preview controls the depth of both surfaces.
+    record Frame(float offset, float preview, float opacity) {
+        static final Frame REST = new Frame(0f, 0f, 1f);
+
+        Frame toward(Frame target, float progress) {
+            return new Frame(offset + (target.offset - offset) * progress,
+                    preview + (target.preview - preview) * progress,
+                    opacity + (target.opacity - opacity) * progress);
+        }
+
+        float distanceTo(Frame target) {
+            return Math.max(Math.abs(offset - target.offset),
+                    Math.max(Math.abs(preview - target.preview), Math.abs(opacity - target.opacity)));
+        }
+    }
+
+    private static final float PREVIEW_OFFSET = 0.035f;
+    private static final float COMMIT_OFFSET = 0.085f;
+
     private Phase phase;
-    private float offset;
-    private float swipeStart;
+    private Frame frame = Frame.REST;
+    private Frame swipeStart;
     private int swipeDirection;
+    private boolean gestureCommit;
 
     SettingsTransition(boolean settingsOpen) {
         phase = settingsOpen ? Phase.SETTINGS : Phase.HOME;
@@ -38,7 +57,7 @@ final class SettingsTransition {
             return false;
         }
         phase = Phase.OPENING;
-        offset = direction;
+        frame = new Frame(direction, 0f, 1f);
         return true;
     }
 
@@ -47,14 +66,14 @@ final class SettingsTransition {
             return false;
         }
         phase = Phase.SWIPING;
-        swipeStart = offset;
+        swipeStart = frame;
         swipeDirection = direction;
         return true;
     }
 
     void progressBack(float progress) {
         if (phase == Phase.SWIPING) {
-            offset = swipeStart + (swipeDirection - swipeStart) * progress;
+            frame = swipeStart.toward(new Frame(swipeDirection * PREVIEW_OFFSET, 1f, 1f), progress);
         }
     }
 
@@ -70,27 +89,32 @@ final class SettingsTransition {
         if (!coversHome() || phase == Phase.CLOSING) {
             return false;
         }
-        if (phase != Phase.SWIPING) {
+        gestureCommit = phase == Phase.SWIPING;
+        if (!gestureCommit) {
             swipeDirection = direction;
         }
         phase = Phase.CLOSING;
         return true;
     }
 
-    float destination() {
-        return phase == Phase.CLOSING ? swipeDirection : 0;
+    Frame destination() {
+        if (phase != Phase.CLOSING) {
+            return Frame.REST;
+        }
+        return gestureCommit ? new Frame(swipeDirection * COMMIT_OFFSET, 1f, 0f)
+                : new Frame(swipeDirection, 0f, 1f);
     }
 
-    float offset() {
-        return offset;
+    Frame frame() {
+        return frame;
     }
 
-    void moveTo(float value) {
-        offset = value;
+    void moveTo(Frame value) {
+        frame = value;
     }
 
     void finish() {
-        offset = 0;
+        frame = Frame.REST;
         phase = saveSettings() ? Phase.SETTINGS : Phase.HOME;
     }
 }
