@@ -251,6 +251,22 @@ public class HomeUiStateTest {
     }
 
     @Test
+    public void givenHealthConnectStatuses_whenBindingHome_thenOnlyConditionsNeedingAttentionShow() {
+        // Given
+        var statuses = HealthConnectSyncState.values();
+
+        // When
+        var shown = Arrays.stream(statuses)
+                .filter(status -> state(null, 10_000, status).showHealthConnectStatus())
+                .toList();
+
+        // Then
+        assertEquals(List.of(HealthConnectSyncState.PermissionRequired, HealthConnectSyncState.Unavailable,
+                HealthConnectSyncState.UpdateRequired, HealthConnectSyncState.NoStepCounter,
+                HealthConnectSyncState.Error), shown);
+    }
+
+    @Test
     public void givenAPartialDay_whenComparingStepsToGoal_thenProgressIsFractional() {
         // Given
         var entry = new DailySteps(TODAY.toEpochDay(), 8_844, false);

@@ -9,9 +9,7 @@ import android.view.ViewGroup.MarginLayoutParams;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.TextView;
 import dev.sjaramillo.nemi.R;
-import dev.sjaramillo.nemi.data.HealthConnectSyncState;
 import java.util.Objects;
 import java.util.function.Consumer;
 
@@ -26,7 +24,6 @@ final class HomeScreen {
     private final LinearLayout week;
     private final LinearLayout stats;
     private final LinearLayout healthStatus;
-    private final TextView healthMessage;
     private final Button healthAction;
     private final Rect ringBounds = new Rect();
     private final Rect viewport = new Rect();
@@ -46,7 +43,8 @@ final class HomeScreen {
         today = column(context);
         week = column(context);
         stats = column(context);
-        healthMessage = label(context, "", colors.secondary(), 14);
+        var healthMessage = label(context, context.getString(R.string.check_health_connect_status),
+                colors.secondary(), 14);
         healthMessage.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         healthAction = action(context, context.getString(R.string.view_health_connect_status),
                 colors, () -> onOpenSettings.accept(true));
@@ -130,19 +128,14 @@ final class HomeScreen {
             item(today, chart.card());
         }
         showProgress(progress);
-        int margin = state.sync() == HealthConnectSyncState.Ready ? 0 : dp(context, 16);
+        boolean showHealthStatus = state.showHealthConnectStatus();
+        int margin = showHealthStatus ? dp(context, 16) : 0;
         var layout = (MarginLayoutParams) today.getLayoutParams();
         if (layout.topMargin != margin) {
             layout.topMargin = margin;
             today.setLayoutParams(layout);
         }
-        if (old == null || old.sync() != state.sync()) {
-            boolean refreshing = state.sync() == HealthConnectSyncState.Loading
-                    || state.sync() == HealthConnectSyncState.Syncing;
-            healthStatus.setVisibility(state.sync() == HealthConnectSyncState.Ready ? View.GONE : View.VISIBLE);
-            healthMessage.setText(refreshing ? R.string.health_connect_syncing : R.string.check_health_connect_status);
-            healthAction.setVisibility(refreshing ? View.GONE : View.VISIBLE);
-        }
+        healthStatus.setVisibility(showHealthStatus ? View.VISIBLE : View.GONE);
         if (old == null || !state.week().equals(old.week()) || state.goal() != old.goal()
                 || !state.date().equals(old.date())) {
             week.removeAllViews();

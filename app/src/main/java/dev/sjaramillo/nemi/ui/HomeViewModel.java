@@ -207,6 +207,14 @@ public final class HomeViewModel {
 
 record HomeUiState(LocalDate date, WeeklySteps week, DailySteps today, boolean todayLoaded, int goal,
         HealthConnectSyncState sync, DailySteps bestDay, Long lifetimeSteps, DayDetail detail) {
+    boolean showHealthConnectStatus() {
+        // Loading and syncing are routine on launch. Only surface conditions worth opening Settings for.
+        return switch (sync) {
+            case Loading, Syncing, Ready -> false;
+            case PermissionRequired, Unavailable, UpdateRequired, NoStepCounter, Error -> true;
+        };
+    }
+
     Integer todayEmptyMessage() {
         if (today != null) {
             return null;
