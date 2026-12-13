@@ -6,27 +6,25 @@ import org.junit.Test;
 
 public final class GoalConfettiTest {
     @Test
-    public void givenTodayCardBounds_whenConfettiIsSprinkled_thenPiecesStartAcrossTheWholeCard() {
+    public void givenTodayRingCenter_whenConfettiLaunches_thenPiecesSpreadFromThatCenterInEveryDirection() {
         // Given
-        int left = 16;
-        int top = 210;
-        int right = 376;
-        int bottom = 550;
-        var occupied = new boolean[3][3];
+        int centerX = 196;
+        int centerY = 380;
+        var quadrants = new boolean[2][2];
 
         // When
-        var particles = GoalConfetti.sprinkle(left, top, right, bottom, 2f, new int[] {1, 2});
+        var burst = GoalConfetti.launch(centerX, centerY, 360, 340, 880, 2f, new int[] {1, 2});
 
         // Then
-        for (var particle : particles) {
+        for (var particle : burst.particles()) {
             assertTrue(particle.size() >= 6f && particle.size() <= 10f);
-            assertTrue(particle.startX() >= left && particle.startX() < right);
-            assertTrue(particle.startY() >= top && particle.startY() < bottom);
-            int column = (int) ((particle.startX() - left) * 3 / (right - left));
-            int row = (int) ((particle.startY() - top) * 3 / (bottom - top));
-            occupied[row][column] = true;
+            assertEquals(centerX, burst.xAt(particle, 0f), 0f);
+            assertEquals(centerY, burst.yAt(particle, 0f), 0f);
+            int column = burst.xAt(particle, 0.1f) < centerX ? 0 : 1;
+            int row = burst.yAt(particle, 0.1f) < centerY ? 0 : 1;
+            quadrants[row][column] = true;
         }
-        for (boolean[] row : occupied) {
+        for (boolean[] row : quadrants) {
             for (boolean cell : row) {
                 assertTrue(cell);
             }
@@ -34,23 +32,27 @@ public final class GoalConfettiTest {
     }
 
     @Test
-    public void givenConfettiSprinkledInTheCard_whenPiecesFall_thenTheyPassTheScreenBottom() {
+    public void givenAnUpwardBurst_whenGravityPullsDown_thenEvenTheHighestPiecePassesTheScreenBottom() {
         // Given
-        int cardBottom = 540;
+        int centerY = 380;
         int screenBottom = 880;
-        var particles = GoalConfetti.sprinkle(16, 220, 376, cardBottom, 1f, new int[] {1, 2});
+        var burst = GoalConfetti.launch(196, centerY, 360, 340, screenBottom, 1f, new int[] {1, 2});
+        var highest = burst.particles()[0];
+        for (var particle : burst.particles()) {
+            if (particle.velocityY() < highest.velocityY()) {
+                highest = particle;
+            }
+        }
 
         // When
-        for (var particle : particles) {
-            float launch = particle.fallY(0f, screenBottom);
-            float nearEnd = particle.fallY(0.98f, screenBottom);
-            float end = particle.fallY(particle.progressAt(particle.end()), screenBottom);
+        float peak = burst.yAt(highest, 0.2f);
+        float falling = burst.yAt(highest, 0.7f);
 
-            // Then
-            assertEquals(particle.startY(), launch, 0f);
-            assertTrue(nearEnd > cardBottom);
-            assertTrue(end - particle.size() > screenBottom);
-            assertTrue(particle.end() <= 1f);
+        // Then
+        assertTrue(peak < centerY);
+        assertTrue(falling > centerY);
+        for (var particle : burst.particles()) {
+            assertTrue(burst.yAt(particle, 1f) - particle.size() * 1.5f > screenBottom);
         }
     }
 }

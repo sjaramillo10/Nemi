@@ -101,13 +101,10 @@ final class HomeScreen {
     void celebrateGoal() {
         stopCelebration();
         var bounds = new Rect();
-        today.getDrawingRect(bounds);
-        screen.root.offsetDescendantRectToMyCoords(today, bounds);
-        if (!bounds.intersect(0, screen.scroll.getPaddingTop(), screen.root.getWidth(),
-                screen.root.getHeight() - screen.scroll.getPaddingBottom())) {
-            return;
-        }
-        confetti = new GoalConfetti(screen.root, bounds, colors);
+        ring.getDrawingRect(bounds);
+        screen.root.offsetDescendantRectToMyCoords(ring, bounds);
+        confetti = new GoalConfetti(screen.root, bounds.exactCenterX(), bounds.exactCenterY(),
+                today.getWidth(), today.getHeight(), colors);
         confetti.start();
     }
 
