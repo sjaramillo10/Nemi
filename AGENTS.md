@@ -1,5 +1,10 @@
 # Nemi
 
+Use the README’s priorities when making tradeoffs. Preserve user data and
+established workflows. Favor simple implementations, measure optimizations
+before adding complexity, and verify changes through the paths people actually
+use.
+
 ## Project and build
 
 - Nemi is a single Android module, `:app`. Its application ID and namespace
