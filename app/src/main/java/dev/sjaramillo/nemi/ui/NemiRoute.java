@@ -17,6 +17,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.WindowInsetsController;
 import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
@@ -41,6 +42,9 @@ final class NemiRoute {
     private final SettingsTransition navigation;
     private final FrameLayout layers;
     private final FrameLayout homeLayer;
+    private final TodayProgress todayProgress;
+    private final TodayRingMotion ringMotion;
+    private final ViewTreeObserver.OnPreDrawListener ringFrames = this::presentRing;
     private final OnBackAnimationCallback settingsBack = new OnBackAnimationCallback() {
         @Override public void onBackStarted(BackEvent event) {
             if (navigation.startBack(event.getSwipeEdge() == BackEvent.EDGE_RIGHT ? -1 : 1)) {
@@ -74,6 +78,7 @@ final class NemiRoute {
         }
     };
     private boolean settingsBackRegistered;
+    private boolean started;
     private ValueAnimator settingsAnimation;
     private boolean showPrivacy;
     private boolean revealHealthConnect;
@@ -101,6 +106,11 @@ final class NemiRoute {
             @Override public boolean onTouchEvent(MotionEvent event) {
                 return navigation.blocksSettingsTouch() || super.onTouchEvent(event);
             }
+
+            @Override public void onWindowFocusChanged(boolean hasWindowFocus) {
+                super.onWindowFocusChanged(hasWindowFocus);
+                invalidate();
+            }
         };
         homeLayer = new FrameLayout(activity) {
             @Override public boolean onInterceptTouchEvent(MotionEvent event) {
@@ -123,13 +133,22 @@ final class NemiRoute {
         } else {
             showPrivacy = opensPrivacyPolicy(activity.getIntent());
         }
+        LocalDate ringDate = saved != null && saved.containsKey("ringDate")
+                ? LocalDate.ofEpochDay(saved.getLong("ringDate")) : null;
+        todayProgress = new TodayProgress(ringDate, saved == null ? 0f : saved.getFloat("ringFill"));
+        ringMotion = new TodayRingMotion(layers, todayProgress);
+        if (navigation.coversHome()) {
+            ringMotion.pause(true);
+        }
         home.updateFirstDayOfWeek(WeekFields.of(activity.getResources().getConfiguration()
                 .getLocales().get(0)).getFirstDayOfWeek());
         activity.setContentView(layers);
+        layers.getViewTreeObserver().addOnPreDrawListener(ringFrames);
         render();
     }
 
     void start() {
+        started = true;
         stopHome = home.uiState.observe(ignored -> render());
         stopSettings = settings.uiState.observe(ignored -> render());
         var filter = new IntentFilter();
@@ -144,6 +163,8 @@ final class NemiRoute {
     }
 
     void stop() {
+        started = false;
+        ringMotion.pause(false);
         stopHome.run();
         stopSettings.run();
         activity.unregisterReceiver(dateChanges);
@@ -154,6 +175,8 @@ final class NemiRoute {
     }
 
     void destroy() {
+        layers.getViewTreeObserver().removeOnPreDrawListener(ringFrames);
+        ringMotion.pause(false);
         cancelSettingsAnimation();
         setSettingsBackRegistered(false);
         dismissDialog();
@@ -188,6 +211,10 @@ final class NemiRoute {
         out.putBoolean("openedFromHealthConnect", openedFromHealthConnect);
         out.putInt("homeScroll", homeScroll);
         out.putInt("settingsScroll", settingsScroll);
+        if (todayProgress.date() != null) {
+            out.putLong("ringDate", todayProgress.date().toEpochDay());
+            out.putFloat("ringFill", todayProgress.displayed());
+        }
     }
 
     @SuppressWarnings("deprecation")
@@ -225,6 +252,7 @@ final class NemiRoute {
         }
         openedFromHealthConnect = revealHealth;
         revealHealthConnect = revealHealth;
+        ringMotion.pause(true);
         if (ValueAnimator.areAnimatorsEnabled()) {
             render();
         }
@@ -307,6 +335,7 @@ final class NemiRoute {
 
     private void render() {
         HomeUiState homeState = home.uiState.value();
+        ringMotion.update(homeState);
         SettingsUiState settingsState = settings.uiState.value();
         int mode = activity.getResources().getConfiguration().uiMode;
         boolean dark = settingsState.theme().isDark(
@@ -340,12 +369,12 @@ final class NemiRoute {
             homeLayer.removeAllViews();
             homeScreen = new HomeScreen(activity, colors, this::openSettings,
                     home::previousWeek, home::nextWeek, home::selectDay);
-            homeScreen.bind(homeState);
+            homeScreen.bind(homeState, todayProgress.displayed());
             homeLayer.addView(homeScreen.root(), new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
             homeScreen.root().requestApplyInsets();
             homeScreen.restoreScroll(homeScroll);
         } else {
-            homeScreen.bind(homeState);
+            homeScreen.bind(homeState, todayProgress.displayed());
         }
         if (covered) {
             renderSettings(settingsState, colors, themeChanged);
@@ -356,6 +385,14 @@ final class NemiRoute {
         }
         setSettingsBackRegistered(covered);
         updateDialog(settingsState, homeState.detail(), colors, themeChanged);
+        layers.invalidate();
+    }
+
+    private boolean presentRing() {
+        boolean visible = started && !navigation.coversHome() && dialog == null
+                && layers.hasWindowFocus() && homeScreen.isRingVisible();
+        ringMotion.onFrame(homeScreen, visible);
+        return true;
     }
 
     private void renderSettings(SettingsUiState state, Palette colors, boolean themeChanged) {

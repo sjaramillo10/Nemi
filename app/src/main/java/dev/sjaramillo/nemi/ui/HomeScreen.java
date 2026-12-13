@@ -28,6 +28,9 @@ final class HomeScreen {
     private final LinearLayout healthStatus;
     private final TextView healthMessage;
     private final Button healthAction;
+    private final Rect ringBounds = new Rect();
+    private final Rect viewport = new Rect();
+    private StepCharts.GoalRing ring;
     private HomeUiState previous;
 
     HomeScreen(Context context, Palette colors, Consumer<Boolean> onOpenSettings,
@@ -80,17 +83,35 @@ final class HomeScreen {
         }
     }
 
-    void bind(HomeUiState state) {
+    boolean isRingVisible() {
+        if (ring == null || !ring.getGlobalVisibleRect(ringBounds)
+                || !screen.scroll.getGlobalVisibleRect(viewport)) {
+            return false;
+        }
+        viewport.top += screen.scroll.getPaddingTop();
+        viewport.bottom -= screen.scroll.getPaddingBottom();
+        return ringBounds.intersect(viewport) && ringBounds.height() * 2 >= ring.getHeight();
+    }
+
+    void showProgress(float progress) {
+        ring.showProgress(progress);
+    }
+
+    void bind(HomeUiState state, float progress) {
         HomeUiState old = previous;
         if (state.equals(old)) {
+            showProgress(progress);
             return;
         }
         previous = state;
         if (old == null || !Objects.equals(state.today(), old.today()) || state.goal() != old.goal()
                 || !Objects.equals(state.todayEmptyMessage(), old.todayEmptyMessage())) {
             today.removeAllViews();
-            item(today, StepCharts.todayChart(context, state, colors));
+            var chart = StepCharts.todayChart(context, state, colors, progress);
+            ring = chart.ring();
+            item(today, chart.card());
         }
+        showProgress(progress);
         int margin = state.sync() == HealthConnectSyncState.Ready ? 0 : dp(context, 16);
         var layout = (MarginLayoutParams) today.getLayoutParams();
         if (layout.topMargin != margin) {

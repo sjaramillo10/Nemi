@@ -35,6 +35,7 @@ public final class HomeViewModel {
     private long historyRequest;
     private WeekRange requestedRange;
     private DailySteps today;
+    private boolean todayLoaded;
     private WeeklySteps week;
     private List<HourlySteps> weekHours = List.of();
     private LocalDate selectedDay;
@@ -140,6 +141,7 @@ public final class HomeViewModel {
                 if (request == dayRequest) {
                     displayedDate = day;
                     today = totals.isEmpty() ? null : totals.get(0);
+                    todayLoaded = true;
                     publish();
                 }
             });
@@ -184,7 +186,7 @@ public final class HomeViewModel {
     }
 
     private HomeUiState snapshot() {
-        return new HomeUiState(displayedDate, week, today, preferences.goal.value(), coordinator.state(),
+        return new HomeUiState(displayedDate, week, today, todayLoaded, preferences.goal.value(), coordinator.state(),
                 history == null ? null : history.bestDay(),
                 history == null ? null : history.lifetimeSteps(), detail());
     }
@@ -203,7 +205,7 @@ public final class HomeViewModel {
     }
 }
 
-record HomeUiState(LocalDate date, WeeklySteps week, DailySteps today, int goal,
+record HomeUiState(LocalDate date, WeeklySteps week, DailySteps today, boolean todayLoaded, int goal,
         HealthConnectSyncState sync, DailySteps bestDay, Long lifetimeSteps, DayDetail detail) {
     Integer todayEmptyMessage() {
         if (today != null) {

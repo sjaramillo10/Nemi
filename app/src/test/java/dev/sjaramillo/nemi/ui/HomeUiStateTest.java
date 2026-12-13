@@ -102,7 +102,7 @@ public class HomeUiStateTest {
         assertEquals(Long.valueOf(16_000), refreshed.lifetimeSteps());
         assertEquals(List.of(backup, CURRENT), refreshed.week().days().stream()
                 .map(WeekDay::total).filter(java.util.Objects::nonNull).toList());
-        assertEquals(new HomeUiState(refreshed.date(), refreshed.week(), refreshed.today(), refreshed.goal(),
+        assertEquals(new HomeUiState(refreshed.date(), refreshed.week(), refreshed.today(), true, refreshed.goal(),
                 HealthConnectSyncState.Error, refreshed.bestDay(), refreshed.lifetimeSteps(), null), failed);
     }
 
@@ -425,7 +425,7 @@ public class HomeUiStateTest {
 
     private static HomeUiState state(DailySteps entry, int goal, HealthConnectSyncState sync) {
         var week = new WeekSelection().range(TODAY, SUNDAY).withEntries(entry == null ? List.of() : List.of(entry));
-        return new HomeUiState(TODAY, week, entry, goal, sync, null, null, null);
+        return new HomeUiState(TODAY, week, entry, true, goal, sync, null, null, null);
     }
 
     private static final class Fixture {

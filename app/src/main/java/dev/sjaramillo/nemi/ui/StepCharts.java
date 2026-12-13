@@ -41,7 +41,7 @@ import java.util.StringJoiner;
 final class StepCharts {
     private StepCharts() {}
 
-    static View todayChart(Context context, HomeUiState state, Palette colors) {
+    static TodayChart todayChart(Context context, HomeUiState state, Palette colors, float progress) {
         var today = state.today();
         Locale locale = context.getResources().getConfiguration().getLocales().get(0);
         var numbers = NumberFormat.getIntegerInstance(locale);
@@ -73,8 +73,8 @@ final class StepCharts {
                 super.onMeasure(square, square);
             }
         };
-        chart.addView(new GoalRing(context, colors, state.progress()),
-                new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+        var ring = new GoalRing(context, colors, progress);
+        chart.addView(ring, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         chart.addView(summary, new FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER));
         var card = card(context, R.string.today, colors);
         var params = new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT);
@@ -82,8 +82,10 @@ final class StepCharts {
         params.topMargin = dp(context, 12);
         params.bottomMargin = dp(context, 20);
         card.addView(chart, params);
-        return card;
+        return new TodayChart(card, ring);
     }
+
+    record TodayChart(View card, GoalRing ring) {}
 
     static View weekChart(Context context, HomeUiState state, Palette colors,
             Runnable onPreviousWeek, Runnable onNextWeek, java.util.function.Consumer<LocalDate> onDay) {
@@ -259,9 +261,9 @@ final class StepCharts {
         return result.toString();
     }
 
-    private static final class GoalRing extends View {
+    static final class GoalRing extends View {
         private final Palette colors;
-        private final float progress;
+        private float progress;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         GoalRing(Context context, Palette colors, float progress) {
@@ -272,6 +274,13 @@ final class StepCharts {
             paint.setStrokeWidth(dp(context, 20));
             paint.setStrokeCap(Paint.Cap.ROUND);
             setContentDescription(context.getString(R.string.daily_goal_progress));
+        }
+
+        void showProgress(float value) {
+            if (progress != value) {
+                progress = value;
+                invalidate();
+            }
         }
 
         @Override protected void onDraw(Canvas canvas) {
