@@ -44,6 +44,7 @@ final class NemiRoute {
     private final FrameLayout homeLayer;
     private final TodayProgress todayProgress;
     private final TodayRingMotion ringMotion;
+    private final TodayGoalCelebration celebration;
     private final ViewTreeObserver.OnPreDrawListener ringFrames = this::presentRing;
     private final OnBackAnimationCallback settingsBack = new OnBackAnimationCallback() {
         @Override public void onBackStarted(BackEvent event) {
@@ -93,10 +94,12 @@ final class NemiRoute {
     private Runnable stopHome;
     private Runnable stopSettings;
 
-    NemiRoute(Activity activity, Bundle saved, HomeViewModel home, SettingsViewModel settings) {
+    NemiRoute(Activity activity, Bundle saved, HomeViewModel home, SettingsViewModel settings,
+            NemiPreferences preferences) {
         this.activity = activity;
         this.home = home;
         this.settings = settings;
+        celebration = new TodayGoalCelebration(preferences);
         navigation = new SettingsTransition(saved != null && saved.getBoolean("settings"));
         layers = new FrameLayout(activity) {
             @Override public boolean onInterceptTouchEvent(MotionEvent event) {
@@ -165,6 +168,7 @@ final class NemiRoute {
     void stop() {
         started = false;
         ringMotion.pause(false);
+        homeScreen.stopCelebration();
         stopHome.run();
         stopSettings.run();
         activity.unregisterReceiver(dateChanges);
@@ -177,6 +181,7 @@ final class NemiRoute {
     void destroy() {
         layers.getViewTreeObserver().removeOnPreDrawListener(ringFrames);
         ringMotion.pause(false);
+        homeScreen.stopCelebration();
         cancelSettingsAnimation();
         setSettingsBackRegistered(false);
         dismissDialog();
@@ -253,6 +258,7 @@ final class NemiRoute {
         openedFromHealthConnect = revealHealth;
         revealHealthConnect = revealHealth;
         ringMotion.pause(true);
+        homeScreen.stopCelebration();
         if (ValueAnimator.areAnimatorsEnabled()) {
             render();
         }
@@ -366,6 +372,9 @@ final class NemiRoute {
             homeLayer.clearFocus();
         }
         if (homeScreen == null || themeChanged) {
+            if (homeScreen != null) {
+                homeScreen.stopCelebration();
+            }
             homeLayer.removeAllViews();
             homeScreen = new HomeScreen(activity, colors, this::openSettings,
                     home::previousWeek, home::nextWeek, home::selectDay);
@@ -392,6 +401,15 @@ final class NemiRoute {
         boolean visible = started && !navigation.coversHome() && dialog == null
                 && layers.hasWindowFocus() && homeScreen.isRingVisible();
         ringMotion.onFrame(homeScreen, visible);
+        boolean animationsEnabled = ValueAnimator.areAnimatorsEnabled();
+        HomeUiState state = home.uiState.value();
+        float displayed = todayProgress.displayed();
+        if (!visible || !animationsEnabled || !celebration.atGoal(state, displayed)) {
+            homeScreen.stopCelebration();
+        }
+        if (celebration.shouldPlay(state, displayed, visible, animationsEnabled)) {
+            homeScreen.celebrateGoal();
+        }
         return true;
     }
 

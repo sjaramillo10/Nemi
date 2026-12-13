@@ -31,6 +31,7 @@ final class HomeScreen {
     private final Rect ringBounds = new Rect();
     private final Rect viewport = new Rect();
     private StepCharts.GoalRing ring;
+    private GoalConfetti confetti;
     private HomeUiState previous;
 
     HomeScreen(Context context, Palette colors, Consumer<Boolean> onOpenSettings,
@@ -95,6 +96,19 @@ final class HomeScreen {
 
     void showProgress(float progress) {
         ring.showProgress(progress);
+    }
+
+    void celebrateGoal() {
+        stopCelebration();
+        confetti = new GoalConfetti(today, ring, colors);
+        confetti.start();
+    }
+
+    void stopCelebration() {
+        if (confetti != null) {
+            confetti.stop();
+            confetti = null;
+        }
     }
 
     void bind(HomeUiState state, float progress) {
