@@ -35,6 +35,7 @@ final class NemiRoute {
     private static final int IMPORT_DOCUMENT = 2;
     private static final int EXPORT_DOCUMENT = 3;
     private static final int SETTINGS_DURATION_MS = 240;
+    private static final int SPLASH_CALLBACK_TIMEOUT_MS = 350;
 
     private final Activity activity;
     private final HomeViewModel home;
@@ -46,6 +47,7 @@ final class NemiRoute {
     private final TodayRingMotion ringMotion;
     private final TodayGoalCelebration celebration;
     private final ViewTreeObserver.OnPreDrawListener ringFrames = this::presentRing;
+    private final Runnable splashTimeout = this::finishLaunch;
     private final OnBackAnimationCallback settingsBack = new OnBackAnimationCallback() {
         @Override public void onBackStarted(BackEvent event) {
             if (navigation.startBack(event.getSwipeEdge() == BackEvent.EDGE_RIGHT ? -1 : 1)) {
@@ -80,6 +82,7 @@ final class NemiRoute {
     };
     private boolean settingsBackRegistered;
     private boolean started;
+    private boolean waitingForSplash;
     private ValueAnimator settingsAnimation;
     private boolean showPrivacy;
     private boolean revealHealthConnect;
@@ -112,6 +115,10 @@ final class NemiRoute {
 
             @Override public void onWindowFocusChanged(boolean hasWindowFocus) {
                 super.onWindowFocusChanged(hasWindowFocus);
+                if (hasWindowFocus && waitingForSplash) {
+                    // A launch without a system splash has no exit callback.
+                    postDelayed(splashTimeout, SPLASH_CALLBACK_TIMEOUT_MS);
+                }
                 invalidate();
             }
         };
@@ -145,6 +152,13 @@ final class NemiRoute {
         }
         home.updateFirstDayOfWeek(WeekFields.of(activity.getResources().getConfiguration()
                 .getLocales().get(0)).getFirstDayOfWeek());
+        if (saved == null) {
+            waitingForSplash = true;
+            activity.getSplashScreen().setOnExitAnimationListener(splash -> {
+                splash.remove();
+                finishLaunch();
+            });
+        }
         activity.setContentView(layers);
         layers.getViewTreeObserver().addOnPreDrawListener(ringFrames);
         render();
@@ -179,6 +193,8 @@ final class NemiRoute {
     }
 
     void destroy() {
+        activity.getSplashScreen().clearOnExitAnimationListener();
+        layers.removeCallbacks(splashTimeout);
         layers.getViewTreeObserver().removeOnPreDrawListener(ringFrames);
         ringMotion.pause(false);
         homeScreen.stopCelebration();
@@ -398,7 +414,7 @@ final class NemiRoute {
     }
 
     private boolean presentRing() {
-        boolean visible = started && !navigation.coversHome() && dialog == null
+        boolean visible = started && !waitingForSplash && !navigation.coversHome() && dialog == null
                 && layers.hasWindowFocus() && homeScreen.isRingVisible();
         ringMotion.onFrame(homeScreen, visible);
         boolean animationsEnabled = ValueAnimator.areAnimatorsEnabled();
@@ -411,6 +427,12 @@ final class NemiRoute {
             homeScreen.celebrateGoal();
         }
         return true;
+    }
+
+    private void finishLaunch() {
+        waitingForSplash = false;
+        layers.removeCallbacks(splashTimeout);
+        layers.invalidate();
     }
 
     private void renderSettings(SettingsUiState state, Palette colors, boolean themeChanged) {
