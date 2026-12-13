@@ -196,12 +196,10 @@ public final class HomeViewModel {
         // Detail can advance beyond the selected Home week without changing it.
         long request = ++detailRequest;
         worker.execute(() -> {
-            var totals = steps.readDays(day, day);
-            var total = totals.isEmpty() ? null : totals.get(0);
             var hours = steps.readHours(day, day);
             main.execute(() -> {
                 if (request == detailRequest) {
-                    dayDetail = new DayDetail(new WeekDay(day, total), hours);
+                    dayDetail = new DayDetail(hours);
                     publish();
                 }
             });

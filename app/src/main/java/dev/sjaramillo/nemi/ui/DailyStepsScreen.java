@@ -24,13 +24,18 @@ final class DailyStepsScreen {
     final ScreenLayout layout;
     private DayDetailUiState previous;
 
-    DailyStepsScreen(Context context, Palette colors, Runnable onBack, Runnable onPrevious, Runnable onNext) {
+    DailyStepsScreen(Context context, Palette colors, Runnable onBack, Runnable onInfo,
+            Runnable onPrevious, Runnable onNext) {
         this.context = context;
         this.colors = colors;
         locale = context.getResources().getConfiguration().getLocales().get(0);
         layout = new ScreenLayout(context, colors, R.string.daily_steps, R.drawable.ic_back,
                 R.string.back, true, onBack);
+        layout.addEndAction(R.drawable.ic_info, R.string.about_step_totals, onInfo);
 
+        var card = column(context);
+        card.setBackground(rounded(context, colors.surface(), 20));
+        pad(card, 16);
         var navigation = row(context);
         navigation.addView(dateNavigation(context, R.string.previous_day, false, colors, onPrevious));
         date = label(context, "", colors.text(), 17, 600, true);
@@ -38,10 +43,11 @@ final class DailyStepsScreen {
         weighted(navigation, date);
         next = dateNavigation(context, R.string.next_day, true, colors, onNext);
         navigation.addView(next);
-        item(layout.content, navigation);
+        item(card, navigation);
 
         details = column(context);
-        item(layout.content, details, 12);
+        item(card, details, 12);
+        item(layout.content, card);
     }
 
     void bind(DayDetailUiState state) {
@@ -65,21 +71,7 @@ final class DailyStepsScreen {
             item(details, loading);
             return;
         }
-        var summary = column(context);
-        summary.setBackground(rounded(context, colors.surface(), 20));
-        pad(summary, 20);
-        int textSize = detail.day().total() == null ? 16 : 30;
-        item(summary, label(context, detail.total(locale), colors.text(), textSize, 600, false));
-        String coverage = detail.coverage(locale);
-        if (!coverage.isEmpty()) {
-            item(summary, label(context, coverage, colors.secondary(), 14), 6);
-        }
-        item(details, summary);
-        if (!detail.hours().isEmpty()) {
-            var hourly = card(context, R.string.hourly_steps, colors);
-            item(hourly, HourlyChart.create(context, detail, colors, locale), 12);
-            item(details, hourly, 16);
-        }
+        item(details, HourlyChart.create(context, detail, colors, locale));
     }
 
     static String dateLabel(LocalDate day, Locale locale) {

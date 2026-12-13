@@ -95,6 +95,7 @@ final class NemiRoute {
     private boolean waitingForSplash;
     private ValueAnimator screenAnimation;
     private boolean showPrivacy;
+    private boolean showStepTotalsInfo;
     private boolean revealHealthConnect;
     private boolean openedFromHealthConnect;
     private int homeScroll;
@@ -159,6 +160,7 @@ final class NemiRoute {
                 oldLeft, oldTop, oldRight, oldBottom) -> positionScreen());
         if (saved != null) {
             showPrivacy = saved.getBoolean("privacy");
+            showStepTotalsInfo = activeScreen == Screen.DAILY_STEPS && saved.getBoolean("stepTotalsInfo");
             revealHealthConnect = saved.getBoolean("revealHealthConnect");
             openedFromHealthConnect = saved.getBoolean("openedFromHealthConnect");
             homeScroll = saved.getInt("homeScroll");
@@ -260,6 +262,7 @@ final class NemiRoute {
         if (activeScreen == Screen.DAILY_STEPS && navigation.saveOpenScreen()) {
             out.putLong("dailyStepsDay", home.uiState.value().detail().date().toEpochDay());
             out.putInt("dailyStepsScroll", dailyStepsScroll);
+            out.putBoolean("stepTotalsInfo", showStepTotalsInfo);
         }
         if (todayProgress.date() != null) {
             out.putLong("ringDate", todayProgress.date().toEpochDay());
@@ -410,6 +413,7 @@ final class NemiRoute {
             activeScreen = null;
         }
         if (closed == Screen.DAILY_STEPS) {
+            showStepTotalsInfo = false;
             home.selectDay(null);
         }
         render();
@@ -572,7 +576,7 @@ final class NemiRoute {
         }
     }
 
-    private void browseDay(Runnable action) {
+    private void runDailyStepsAction(Runnable action) {
         if (activeScreen == Screen.DAILY_STEPS && navigation.saveOpenScreen()) {
             action.run();
         }
@@ -584,7 +588,11 @@ final class NemiRoute {
                 layers.removeView(dailyStepsScreen.layout.root);
             }
             dailyStepsScreen = new DailyStepsScreen(activity, colors, this::closeScreen,
-                    () -> browseDay(home::previousDay), () -> browseDay(home::nextDay));
+                    () -> runDailyStepsAction(() -> {
+                        showStepTotalsInfo = true;
+                        render();
+                    }),
+                    () -> runDailyStepsAction(home::previousDay), () -> runDailyStepsAction(home::nextDay));
             dailyStepsScreen.bind(detail);
             var layout = dailyStepsScreen.layout;
             attachScreen(layout.root);
@@ -602,6 +610,8 @@ final class NemiRoute {
         if (showPrivacy) {
             content = new DialogContent(R.string.privacy_title,
                     activity.getString(R.string.health_connect_privacy_policy));
+        } else if (showStepTotalsInfo) {
+            content = new DialogContent(R.string.about_step_totals, activity.getString(R.string.step_totals_explanation));
         } else if (!navigation.coversHome() && state.file().message() != null) {
             content = new DialogContent(R.string.backup_result, state.file().message());
         }
@@ -617,6 +627,8 @@ final class NemiRoute {
             dialog = AppComponents.showDialog(activity, colors, heading, body, () -> {
                 if (title == R.string.privacy_title) {
                     showPrivacy = false;
+                } else if (title == R.string.about_step_totals) {
+                    showStepTotalsInfo = false;
                 } else {
                     settings.dismissFileMessage();
                 }

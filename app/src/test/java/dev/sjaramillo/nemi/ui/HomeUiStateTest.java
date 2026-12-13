@@ -398,9 +398,7 @@ public class HomeUiStateTest {
 
         // Then
         assertEquals(List.of(first), yesterday.hours());
-        assertNull(yesterday.day().total());
         assertEquals(List.of(second), today.hours());
-        assertEquals(CURRENT, today.day().total());
         assertNull(fixture.home.uiState.value().detail());
         assertEquals(week, fixture.home.uiState.value().week());
     }
@@ -431,7 +429,6 @@ public class HomeUiStateTest {
         // Then
         var detail = fixture.home.uiState.value().detail().detail();
         assertEquals(List.of(hour), detail.hours());
-        assertEquals(CURRENT, detail.day().total());
     }
 
     @Test
@@ -440,8 +437,11 @@ public class HomeUiStateTest {
         var fixture = new Fixture();
         fixture.home.updateFirstDayOfWeek(SUNDAY);
         var yesterday = TODAY.minusDays(1);
-        var backup = new DailySteps(yesterday.toEpochDay(), 8_000, true);
-        fixture.history.commit(List.of(backup, CURRENT));
+        var start = yesterday.atStartOfDay().atOffset(ZoneOffset.UTC);
+        var previousHour = new HourlySteps(start, start.plusHours(1), 800, true);
+        var currentHour = new HourlySteps(start.plusDays(1), start.plusDays(1).plusHours(1), 300, false);
+        fixture.history.hours = List.of(previousHour, currentHour);
+        fixture.history.commit(List.of(CURRENT));
         var week = fixture.home.uiState.value().week();
         fixture.home.selectDay(TODAY);
 
@@ -456,10 +456,10 @@ public class HomeUiStateTest {
         // Then
         assertEquals(yesterday, previous.date());
         assertTrue(previous.canGoNext());
-        assertEquals(backup, previous.detail().day().total());
+        assertEquals(List.of(previousHour), previous.detail().hours());
         assertEquals(TODAY, current.date());
         assertFalse(current.canGoNext());
-        assertEquals(CURRENT, current.detail().day().total());
+        assertEquals(List.of(currentHour), current.detail().hours());
         assertEquals(week, fixture.home.uiState.value().week());
         assertNull(fixture.home.uiState.value().detail());
     }

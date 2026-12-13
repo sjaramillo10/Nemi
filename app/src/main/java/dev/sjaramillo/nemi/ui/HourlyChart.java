@@ -26,6 +26,34 @@ final class HourlyChart {
     static View create(Context context, DayDetail detail, Palette colors, Locale locale) {
         var content = column(context);
         var numbers = NumberFormat.getIntegerInstance(locale);
+        String missing = context.getString(R.string.missing_hour_value);
+        if (!detail.hours().isEmpty()) {
+            item(content, table(context, detail, colors, locale, numbers, missing));
+        }
+        var total = detail.hourlyTotal();
+        String value = total == null ? missing : numbers.format(total);
+        var totalRow = row(context);
+        totalRow.setMinimumHeight(dp(context, 40));
+        totalRow.setScreenReaderFocusable(true);
+        totalRow.setContentDescription(context.getString(R.string.hourly_total_spoken,
+                total == null ? context.getString(R.string.hourly_total_unavailable) : value));
+        var caption = label(context, context.getString(R.string.hourly_total), colors.text(), 14, 700, false);
+        var count = label(context, value, colors.text(), 14, 700, false);
+        caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        count.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        weighted(totalRow, caption);
+        totalRow.addView(count);
+        item(content, divider(context, colors), 8, dp(context, 1));
+        item(content, totalRow, 2);
+        item(content, divider(context, colors), 2, dp(context, 1));
+        item(content, label(context, context.getString(R.string.no_hourly_detail), colors.secondary(), 12), 12);
+        item(content, label(context, context.getString(R.string.hourly_total_note), colors.secondary(), 12), 4);
+        return content;
+    }
+
+    private static View table(Context context, DayDetail detail, Palette colors, Locale locale,
+            NumberFormat numbers, String missing) {
+        var content = column(context);
         var clock = DateTimeFormatter.ofPattern("HH:mm", locale);
         long maximum = 0;
         int[] counts = new int[24];
@@ -50,7 +78,7 @@ final class HourlyChart {
             Long steps = interval == null ? null : interval.steps();
             var bar = new Bar(context, colors, steps, maximum);
             line.addView(bar, new LinearLayout.LayoutParams(0, dp(context, 22), 1));
-            String value = steps == null ? "—" : numbers.format(steps);
+            String value = steps == null ? missing : numbers.format(steps);
             var count = label(context, value, steps == null ? colors.secondary() : colors.text(), 14);
             count.setGravity(Gravity.END);
             line.addView(count);
@@ -89,7 +117,6 @@ final class HourlyChart {
         item(content, axis);
         item(content, divider(context, colors), 4, dp(context, 1));
         item(content, body, 6);
-        item(content, label(context, context.getString(R.string.no_hourly_detail), colors.secondary(), 13), 8);
         return content;
     }
 
