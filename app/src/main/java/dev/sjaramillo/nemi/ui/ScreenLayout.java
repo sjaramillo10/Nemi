@@ -24,6 +24,7 @@ final class ScreenLayout {
     final LinearLayout content;
     final ScrollView scroll;
     final FrameLayout root;
+    final ImageButton action;
 
     ScreenLayout(Context context, Palette colors, int title, int icon,
             int actionLabel, boolean actionAtStart, Runnable onAction) {
@@ -43,14 +44,14 @@ final class ScreenLayout {
         headingParams.setMarginEnd(dp(context, 48));
         toolbar.addView(heading, headingParams);
 
-        var button = new ImageButton(context);
-        button.setImageResource(icon);
-        button.setImageTintList(ColorStateList.valueOf(colors.accent()));
-        button.setContentDescription(context.getString(actionLabel));
-        button.setBackground(ripple(context, colors.accent(), 24, null));
-        pad(button, 12);
-        button.setOnClickListener(view -> onAction.run());
-        toolbar.addView(button, new FrameLayout.LayoutParams(dp(context, 48), dp(context, 48),
+        action = new ImageButton(context);
+        action.setImageResource(icon);
+        action.setImageTintList(ColorStateList.valueOf(colors.accent()));
+        action.setContentDescription(context.getString(actionLabel));
+        action.setBackground(ripple(context, colors.accent(), 24, null));
+        pad(action, 12);
+        action.setOnClickListener(view -> onAction.run());
+        toolbar.addView(action, new FrameLayout.LayoutParams(dp(context, 48), dp(context, 48),
                 Gravity.CENTER_VERTICAL | (actionAtStart ? Gravity.START : Gravity.END)));
 
         root = new FrameLayout(context) {
@@ -71,6 +72,7 @@ final class ScreenLayout {
             }
         };
         root.setBackgroundColor(colors.background());
+        root.setAccessibilityPaneTitle(context.getString(title));
         root.addView(scroll, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         root.addView(toolbar, new FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
         scroll.setOnScrollChangeListener((view, x, y, oldX, oldY) -> toolbar.invalidate());

@@ -3,6 +3,7 @@ package dev.sjaramillo.nemi.ui;
 import static dev.sjaramillo.nemi.ui.AppComponents.*;
 
 import android.content.Context;
+import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewGroup.MarginLayoutParams;
 import android.widget.Button;
@@ -65,6 +66,18 @@ final class HomeScreen {
 
     void restoreScroll(int position) {
         screen.restoreScroll(position);
+    }
+
+    void restoreFocus(boolean fromHealthConnect) {
+        if (!screen.root.isInTouchMode()) {
+            var bounds = new Rect();
+            if (fromHealthConnect && healthAction.getGlobalVisibleRect(bounds)
+                    && bounds.top >= screen.scroll.getPaddingTop()) {
+                healthAction.requestFocus();
+            } else {
+                screen.action.requestFocus();
+            }
+        }
     }
 
     void bind(HomeUiState state) {

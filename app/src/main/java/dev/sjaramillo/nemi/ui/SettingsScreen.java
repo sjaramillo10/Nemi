@@ -177,6 +177,12 @@ final class SettingsScreen {
         screen.restoreScroll(position);
     }
 
+    void focusBack() {
+        if (!screen.root.isInTouchMode()) {
+            screen.action.requestFocus();
+        }
+    }
+
     void revealHealthConnect() {
         var scroll = screen.scroll;
         scroll.post(() -> {
