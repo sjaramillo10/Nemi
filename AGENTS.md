@@ -83,4 +83,9 @@ Run these commands from the repository root:
 
 ## Pull requests
 
-Follow the [PR template](.github/pull_request_template.md).
+- Follow the [PR template](.github/pull_request_template.md).
+- Update [CHANGELOG.md](CHANGELOG.md) under `Unreleased` in the same PR as
+  a user-visible change or fix. Describe what users will notice. For
+  internal-only changes, record that in the PR checklist.
+- Follow the [release guide](docs/releasing.md) when moving changelog entries
+  into a versioned section.
