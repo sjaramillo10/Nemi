@@ -2,6 +2,7 @@ package dev.sjaramillo.nemi.data;
 
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteStatement;
 import dev.sjaramillo.nemi.State;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -13,6 +14,9 @@ import java.util.concurrent.Executor;
 import java.util.function.ToIntFunction;
 
 public final class StepsRepository {
+    private static final String INSERT_DAY =
+            "INSERT OR REPLACE INTO daily_steps (day, steps, source) VALUES (?, ?, ?)";
+
     private final NemiDatabase database;
     private final Executor main;
     private final State<Long> revision = new State<>(0L);
@@ -89,7 +93,12 @@ public final class StepsRepository {
             commit.run();
             return true;
         }, connection -> {
-            insertAll(connection, days.stream().map(day -> new Entry(day.day(), day.steps())).toList(), "BACKUP");
+            try (var statement = connection.compileStatement(INSERT_DAY)) {
+                statement.bindString(3, "BACKUP");
+                for (var day : days) {
+                    insertDay(statement, day.day(), day.steps());
+                }
+            }
             return insertHours(connection, hours, "BACKUP");
         });
     }
@@ -103,9 +112,12 @@ public final class StepsRepository {
             connection.delete("hourly_steps", StepQueries.LIVE_HOURS_IN_WINDOW,
                     new String[] {Long.toString(window.start().atStartOfDay(window.zone()).toEpochSecond()),
                             Long.toString(window.end().plusDays(1).atStartOfDay(window.zone()).toEpochSecond())});
-            var entries = window.totals().entrySet().stream()
-                    .map(total -> new Entry(total.getKey().toEpochDay(), total.getValue())).toList();
-            insertAll(connection, entries, "HEALTH_CONNECT");
+            try (var statement = connection.compileStatement(INSERT_DAY)) {
+                statement.bindString(3, "HEALTH_CONNECT");
+                for (var day : window.totals().entrySet()) {
+                    insertDay(statement, day.getKey().toEpochDay(), day.getValue());
+                }
+            }
             return insertHours(connection, window.hours(), "HEALTH_CONNECT");
         });
     }
@@ -157,17 +169,9 @@ public final class StepsRepository {
         return inserted;
     }
 
-    private static void insertAll(SQLiteDatabase connection, List<Entry> entries, String source) {
-        try (var statement = connection.compileStatement(
-                "INSERT OR REPLACE INTO daily_steps (day, steps, source) VALUES (?, ?, ?)")) {
-            for (Entry entry : entries) {
-                statement.bindLong(1, entry.day());
-                statement.bindLong(2, entry.steps());
-                statement.bindString(3, source);
-                statement.executeInsert();
-            }
-        }
+    private static void insertDay(SQLiteStatement statement, long day, long steps) {
+        statement.bindLong(1, day);
+        statement.bindLong(2, steps);
+        statement.executeInsert();
     }
-
-    private record Entry(long day, long steps) {}
 }
