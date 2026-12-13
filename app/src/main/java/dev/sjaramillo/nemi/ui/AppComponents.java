@@ -158,7 +158,11 @@ final class AppComponents {
         var scrollParams = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1);
         scrollParams.topMargin = dp(context, 8);
         content.addView(scroll, scrollParams);
-        item(content, action(context, context.getString(R.string.close), colors, dialog::dismiss), 8);
+        var close = action(context, context.getString(R.string.close), colors, dialog::dismiss);
+        var closeParams = new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT);
+        closeParams.gravity = Gravity.END;
+        closeParams.topMargin = dp(context, 8);
+        content.addView(close, closeParams);
         dialog.setContentView(content);
         dialog.setOnDismissListener(ignored -> onDismiss.run());
         if (dialog.getWindow() != null) {
