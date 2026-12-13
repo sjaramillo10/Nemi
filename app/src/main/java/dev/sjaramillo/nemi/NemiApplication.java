@@ -33,4 +33,8 @@ public final class NemiApplication extends Application {
     public SettingsViewModel createSettingsViewModel() {
         return new SettingsViewModel(this, preferences, steps, healthConnect, worker, documents);
     }
+
+    public NemiPreferences preferences() {
+        return preferences;
+    }
 }

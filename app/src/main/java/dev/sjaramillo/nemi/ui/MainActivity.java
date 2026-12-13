@@ -29,7 +29,7 @@ public final class MainActivity extends Activity {
         var app = (NemiApplication) getApplication();
         models = getLastNonConfigurationInstance() instanceof Models retained
                 ? retained : new Models(app.createHomeViewModel(), app.createSettingsViewModel());
-        route = new NemiRoute(this, saved, models.home(), models.settings());
+        route = new NemiRoute(this, saved, models.home(), models.settings(), app.preferences());
     }
 
     @Override protected void onStart() {

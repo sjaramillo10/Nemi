@@ -102,7 +102,7 @@ public class HomeUiStateTest {
         assertEquals(Long.valueOf(16_000), refreshed.lifetimeSteps());
         assertEquals(List.of(backup, CURRENT), refreshed.week().days().stream()
                 .map(WeekDay::total).filter(java.util.Objects::nonNull).toList());
-        assertEquals(new HomeUiState(refreshed.date(), refreshed.week(), refreshed.today(), refreshed.goal(),
+        assertEquals(new HomeUiState(refreshed.date(), refreshed.week(), refreshed.today(), true, refreshed.goal(),
                 HealthConnectSyncState.Error, refreshed.bestDay(), refreshed.lifetimeSteps(), null), failed);
     }
 
@@ -248,6 +248,22 @@ public class HomeUiStateTest {
         assertFalse(below.reachedGoal(CURRENT.steps()));
         assertEquals(1f, atGoal.progress(), 0f);
         assertEquals(1f, state(CURRENT, 1, HealthConnectSyncState.Ready).progress(), 0f);
+    }
+
+    @Test
+    public void givenHealthConnectStatuses_whenBindingHome_thenOnlyConditionsNeedingAttentionShow() {
+        // Given
+        var statuses = HealthConnectSyncState.values();
+
+        // When
+        var shown = Arrays.stream(statuses)
+                .filter(status -> state(null, 10_000, status).showHealthConnectStatus())
+                .toList();
+
+        // Then
+        assertEquals(List.of(HealthConnectSyncState.PermissionRequired, HealthConnectSyncState.Unavailable,
+                HealthConnectSyncState.UpdateRequired, HealthConnectSyncState.NoStepCounter,
+                HealthConnectSyncState.Error), shown);
     }
 
     @Test
@@ -425,7 +441,7 @@ public class HomeUiStateTest {
 
     private static HomeUiState state(DailySteps entry, int goal, HealthConnectSyncState sync) {
         var week = new WeekSelection().range(TODAY, SUNDAY).withEntries(entry == null ? List.of() : List.of(entry));
-        return new HomeUiState(TODAY, week, entry, goal, sync, null, null, null);
+        return new HomeUiState(TODAY, week, entry, true, goal, sync, null, null, null);
     }
 
     private static final class Fixture {

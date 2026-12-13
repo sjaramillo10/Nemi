@@ -2,6 +2,7 @@ package dev.sjaramillo.nemi.ui;
 
 import android.content.SharedPreferences;
 import dev.sjaramillo.nemi.State;
+import java.time.LocalDate;
 
 public final class NemiPreferences {
     static final int DEFAULT_GOAL = 10_000;
@@ -26,6 +27,15 @@ public final class NemiPreferences {
     void setTheme(AppTheme value) {
         preferences.edit().putString("theme", value.preferenceValue()).apply();
         theme.set(value);
+    }
+
+    boolean presentGoalOnce(LocalDate date) {
+        String today = date.toString();
+        if (today.equals(preferences.getString("presentedGoalDate", null))) {
+            return false;
+        }
+        preferences.edit().putString("presentedGoalDate", today).apply();
+        return true;
     }
 
     static int adjustGoal(int goal, int amount) {
