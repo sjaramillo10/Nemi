@@ -19,8 +19,10 @@ record DayDetail(WeekDay day, List<HourlySteps> hours) {
         if (hours.isEmpty()) {
             return day.total() == null ? "" : "No hourly breakdown is available for this day.";
         }
-        var sum = hours.stream().map(hour -> BigInteger.valueOf(hour.steps()))
-                .reduce(BigInteger.ZERO, BigInteger::add);
+        var sum = BigInteger.ZERO;
+        for (var hour : hours) {
+            sum = sum.add(BigInteger.valueOf(hour.steps()));
+        }
         if (day.total() == null || sum.equals(BigInteger.valueOf(day.steps()))) return "";
         return NumberFormat.getIntegerInstance(locale).format(sum) + " steps have hourly detail. "
                 + "The daily total is saved separately, and some hourly detail may be missing.";

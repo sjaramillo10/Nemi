@@ -33,9 +33,12 @@ final class HourlyChart {
 
         var numbers = NumberFormat.getIntegerInstance(locale);
         var clock = DateTimeFormatter.ofPattern("HH:mm", locale);
-        long maximum = detail.hours().stream().mapToLong(hour -> hour.steps()).max().orElse(0);
+        long maximum = 0;
         int[] counts = new int[24];
-        for (var hour : detail.hours()) counts[hour.start().getHour()]++;
+        for (var hour : detail.hours()) {
+            maximum = Math.max(maximum, hour.steps());
+            counts[hour.start().getHour()]++;
+        }
 
         var body = column(context);
         int timeWidth = 0;
