@@ -50,9 +50,9 @@
     <string name="weekly_rhythm">Weekly rhythm</string>
     <string name="previous_week">Previous week</string>
     <string name="next_week">Next week</string>
-    <string name="no_steps_for_week">No steps recorded this week</string>
+    <string name="no_steps_for_week">No daily totals are available for this week.</string>
     <string name="steps_unit">steps</string>
-    <string name="no_steps_for_day">No steps recorded</string>
+    <string name="no_steps_for_day">Daily total unavailable</string>
     <string name="future_day">Upcoming</string>
     <string name="daily_goal_progress">Progress toward today’s step goal</string>
     <string name="privacy_title">Health Connect privacy policy</string>
@@ -79,4 +79,6 @@
     <string name="show_day_details">Show day details</string>
     <string name="day_details">Day details</string>
     <string name="overlapping_hours_skipped">Overlapping backup intervals skipped: %1$d.</string>
+    <string name="hour_missing">%1$s, no hourly detail</string>
+    <string name="hour_interval">%1$s to %2$s, %3$s steps</string>
 </resources>

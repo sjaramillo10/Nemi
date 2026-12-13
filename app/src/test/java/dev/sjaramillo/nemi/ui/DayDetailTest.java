@@ -67,4 +67,20 @@ public class DayDetailTest {
         assertEquals(intervals.get(1), rows.get(2).interval());
         assertEquals(2, rows.get(3).hour());
     }
+    @Test
+    public void givenRepeatedAndCrossMidnightHours_whenFormattingSpokenTime_thenIncludesOffsetAndEndDate() {
+        // Given
+        var first = OffsetDateTime.parse("2026-11-01T01:00-07:00");
+        var second = OffsetDateTime.parse("2026-11-01T01:00-08:00");
+
+        // When
+        var before = HourlyChart.spokenTime(first, Locale.US, false, true);
+        var after = HourlyChart.spokenTime(second, Locale.US, false, true);
+        var nextDay = HourlyChart.spokenTime(second.plusDays(1), Locale.US, true, false);
+
+        // Then
+        assertTrue(before.contains("GMT-07:00"));
+        assertTrue(after.contains("GMT-08:00"));
+        assertTrue(nextDay.contains("Nov 2, 2026"));
+    }
 }

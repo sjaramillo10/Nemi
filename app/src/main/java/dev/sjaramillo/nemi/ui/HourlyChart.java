@@ -12,6 +12,11 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.text.NumberFormat;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatterBuilder;
+import java.time.format.FormatStyle;
+import java.time.format.TextStyle;
+import dev.sjaramillo.nemi.R;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
@@ -54,8 +59,16 @@ final class HourlyChart {
             countWidth = Math.max(countWidth, textWidth(count));
             line.setMinimumHeight(dp(context, 19));
             line.setScreenReaderFocusable(true);
-            line.setContentDescription(interval == null ? caption + ", no hourly detail"
-                    : interval.start() + " to " + interval.end() + ", " + value + " steps");
+            if (interval == null) {
+                var spokenClock = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale);
+                line.setContentDescription(context.getString(R.string.hour_missing, spokenClock.format(time)));
+            } else {
+                boolean offsets = counts[entry.hour()] > 1 || !interval.start().getOffset().equals(interval.end().getOffset());
+                boolean crossesDate = !interval.start().toLocalDate().equals(interval.end().toLocalDate());
+                line.setContentDescription(context.getString(R.string.hour_interval,
+                        spokenTime(interval.start(), locale, false, offsets),
+                        spokenTime(interval.end(), locale, crossesDate, offsets), value));
+            }
             for (int i = 0; i < line.getChildCount(); i++) {
                 line.getChildAt(i).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             }
@@ -81,6 +94,13 @@ final class HourlyChart {
         item(content, body, 6);
         item(content, label(context, "—  No hourly detail", colors.secondary(), 12), 6);
         return content;
+    }
+
+    static String spokenTime(OffsetDateTime endpoint, Locale locale, boolean includeDate, boolean includeOffset) {
+        var format = new DateTimeFormatterBuilder()
+                .appendLocalized(includeDate ? FormatStyle.MEDIUM : null, FormatStyle.SHORT);
+        if (includeOffset) format.appendLiteral(' ').appendLocalizedOffset(TextStyle.FULL);
+        return format.toFormatter(locale).format(endpoint);
     }
 
     private static int textWidth(TextView view) {
