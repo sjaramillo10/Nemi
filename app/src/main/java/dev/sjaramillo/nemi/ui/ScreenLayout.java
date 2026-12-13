@@ -14,6 +14,7 @@ import android.graphics.Shader;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
@@ -25,9 +26,12 @@ final class ScreenLayout {
     final ScrollView scroll;
     final FrameLayout root;
     final ImageButton action;
+    private final FrameLayout toolbar;
+    private final Palette colors;
 
     ScreenLayout(Context context, Palette colors, int title, int icon,
             int actionLabel, boolean actionAtStart, Runnable onAction) {
+        this.colors = colors;
         content = column(context);
         pad(content, 16);
         scroll = new HeaderScrollView(context);
@@ -35,7 +39,7 @@ final class ScreenLayout {
         scroll.setClipToPadding(false);
         scroll.addView(content, new FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
 
-        var toolbar = new BackdropHeader(context, scroll, content, colors);
+        toolbar = new BackdropHeader(context, scroll, content, colors);
         toolbar.setMinimumHeight(dp(context, 56));
         var heading = label(context, context.getString(title), colors.text(), 24, 600, true);
         heading.setAccessibilityHeading(true);
@@ -44,15 +48,7 @@ final class ScreenLayout {
         headingParams.setMarginEnd(dp(context, 48));
         toolbar.addView(heading, headingParams);
 
-        action = new ImageButton(context);
-        action.setImageResource(icon);
-        action.setImageTintList(ColorStateList.valueOf(colors.accent()));
-        action.setContentDescription(context.getString(actionLabel));
-        action.setBackground(ripple(context, colors.accent(), 24, null));
-        pad(action, 12);
-        action.setOnClickListener(view -> onAction.run());
-        toolbar.addView(action, new FrameLayout.LayoutParams(dp(context, 48), dp(context, 48),
-                Gravity.CENTER_VERTICAL | (actionAtStart ? Gravity.START : Gravity.END)));
+        action = addAction(icon, actionLabel, actionAtStart ? Gravity.START : Gravity.END, onAction);
 
         root = new FrameLayout(context) {
             @Override protected void onMeasure(int widthSpec, int heightSpec) {
@@ -86,10 +82,36 @@ final class ScreenLayout {
         });
     }
 
+    void addEndAction(int icon, int label, Runnable onAction) {
+        addAction(icon, label, Gravity.END, onAction);
+    }
+
+    private ImageButton addAction(int icon, int label, int gravity, Runnable onAction) {
+        var context = toolbar.getContext();
+        var button = new ImageButton(context);
+        button.setImageResource(icon);
+        button.setImageTintList(ColorStateList.valueOf(colors.accent()));
+        button.setContentDescription(context.getString(label));
+        button.setBackground(ripple(context, colors.accent(), 24, null));
+        pad(button, 12);
+        button.setOnClickListener(view -> onAction.run());
+        toolbar.addView(button, new FrameLayout.LayoutParams(dp(context, 48), dp(context, 48),
+                Gravity.CENTER_VERTICAL | gravity));
+        return button;
+    }
+
     void restoreScroll(int position) {
         if (position > 0) {
             scroll.post(() -> scroll.scrollTo(0, position));
         }
+    }
+
+    void stopInteraction() {
+        // The exiting screen stays drawable without accepting input or changing its appearance.
+        root.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        root.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        root.clearFocus();
+        root.cancelPendingInputEvents();
     }
 
     static int scrollDeltaForPinnedHeader(int targetTop, int targetBottom, int viewportTop,

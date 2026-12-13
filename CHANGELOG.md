@@ -12,6 +12,11 @@
 
 ### Changed
 
+- Browse hourly steps across dates in a full-screen view, with a total for the
+  hours recorded. Back returns to your place in the weekly chart.
+  [#153](https://github.com/sjaramillo10/Nemi/pull/153)
+- The Close button in dialogs now sits at the trailing edge.
+  [#153](https://github.com/sjaramillo10/Nemi/pull/153)
 - Settings slides over Home and follows predictive Back gestures. Returning
   preserves the selected week and scroll position.
   [#152](https://github.com/sjaramillo10/Nemi/pull/152)

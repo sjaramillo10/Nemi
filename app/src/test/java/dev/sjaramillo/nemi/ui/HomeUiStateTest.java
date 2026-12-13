@@ -391,22 +391,20 @@ public class HomeUiStateTest {
 
         // When
         fixture.home.selectDay(TODAY.minusDays(1));
-        var yesterday = fixture.home.uiState.value().detail();
+        var yesterday = fixture.home.uiState.value().detail().detail();
         fixture.home.selectDay(TODAY);
-        var today = fixture.home.uiState.value().detail();
+        var today = fixture.home.uiState.value().detail().detail();
         fixture.home.selectDay(null);
 
         // Then
         assertEquals(List.of(first), yesterday.hours());
-        assertNull(yesterday.day().total());
         assertEquals(List.of(second), today.hours());
-        assertEquals(CURRENT, today.day().total());
         assertNull(fixture.home.uiState.value().detail());
         assertEquals(week, fixture.home.uiState.value().week());
     }
 
     @Test
-    public void givenOlderWeekRead_whenSelectionReceivesNewHours_thenLateResultPreservesSelectedDetail() {
+    public void givenOlderDetailRead_whenSelectionReceivesNewHours_thenLateResultPreservesSelectedDetail() {
         // Given
         var worker = new ArrayDeque<Runnable>();
         var main = new ArrayDeque<Runnable>();
@@ -429,8 +427,68 @@ public class HomeUiStateTest {
         drain(older);
 
         // Then
-        assertEquals(List.of(hour), fixture.home.uiState.value().detail().hours());
-        assertEquals(CURRENT, fixture.home.uiState.value().detail().day().total());
+        var detail = fixture.home.uiState.value().detail().detail();
+        assertEquals(List.of(hour), detail.hours());
+    }
+
+    @Test
+    public void givenTodayStartsTheHomeWeek_whenBrowsingDailySteps_thenLoadsThePreviousWeekAndStopsAtToday() {
+        // Given
+        var fixture = new Fixture();
+        fixture.home.updateFirstDayOfWeek(SUNDAY);
+        var yesterday = TODAY.minusDays(1);
+        var start = yesterday.atStartOfDay().atOffset(ZoneOffset.UTC);
+        var previousHour = new HourlySteps(start, start.plusHours(1), 800, true);
+        var currentHour = new HourlySteps(start.plusDays(1), start.plusDays(1).plusHours(1), 300, false);
+        fixture.history.hours = List.of(previousHour, currentHour);
+        fixture.history.commit(List.of(CURRENT));
+        var week = fixture.home.uiState.value().week();
+        fixture.home.selectDay(TODAY);
+
+        // When
+        fixture.home.previousDay();
+        var previous = fixture.home.uiState.value().detail();
+        fixture.home.nextDay();
+        fixture.home.nextDay();
+        var current = fixture.home.uiState.value().detail();
+        fixture.home.selectDay(null);
+
+        // Then
+        assertEquals(yesterday, previous.date());
+        assertTrue(previous.canGoNext());
+        assertEquals(List.of(previousHour), previous.detail().hours());
+        assertEquals(TODAY, current.date());
+        assertFalse(current.canGoNext());
+        assertEquals(List.of(currentHour), current.detail().hours());
+        assertEquals(week, fixture.home.uiState.value().week());
+        assertNull(fixture.home.uiState.value().detail());
+    }
+
+    @Test
+    public void givenPendingDailyReads_whenBrowsingQuicklyThenLeaving_thenOnlyTheActiveDateCanPublish() {
+        // Given
+        var worker = new ArrayDeque<Runnable>();
+        var main = new ArrayDeque<Runnable>();
+        var fixture = new Fixture(new History(), withoutPermission(), worker::add, main::add);
+        drain(worker);
+        drain(main);
+        fixture.home.selectDay(TODAY);
+
+        // When
+        fixture.home.previousDay();
+        var pending = fixture.home.uiState.value().detail();
+        worker.remove().run();
+        main.remove().run();
+        var afterOldRead = fixture.home.uiState.value().detail();
+        fixture.home.selectDay(null);
+        drain(worker);
+        drain(main);
+
+        // Then
+        assertEquals(TODAY.minusDays(1), pending.date());
+        assertNull(pending.detail());
+        assertEquals(pending, afterOldRead);
+        assertNull(fixture.home.uiState.value().detail());
     }
 
     private static void drain(ArrayDeque<Runnable> queue) {

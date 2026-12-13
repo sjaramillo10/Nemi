@@ -13,6 +13,7 @@ import java.time.LocalDate;
 import java.time.temporal.WeekFields;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 
@@ -33,12 +34,13 @@ public final class HomeViewModel {
     private long dayRequest;
     private long weekRequest;
     private long historyRequest;
+    private long detailRequest;
     private WeekRange requestedRange;
     private DailySteps today;
     private boolean todayLoaded;
     private WeeklySteps week;
-    private List<HourlySteps> weekHours = List.of();
     private LocalDate selectedDay;
+    private DayDetail dayDetail;
     private StepHistoryStats history;
     final State<HomeUiState> uiState;
 
@@ -78,6 +80,9 @@ public final class HomeViewModel {
             readToday();
             readWeek(true);
             readHistory();
+            if (selectedDay != null) {
+                readDetail(selectedDay);
+            }
         });
     }
 
@@ -89,8 +94,28 @@ public final class HomeViewModel {
     }
 
     void selectDay(LocalDate day) {
+        if (Objects.equals(selectedDay, day) || (day != null && day.isAfter(date))) {
+            return;
+        }
         selectedDay = day;
+        dayDetail = null;
+        detailRequest++;
         publish();
+        if (day != null) {
+            readDetail(day);
+        }
+    }
+
+    void previousDay() {
+        if (selectedDay != null) {
+            selectDay(selectedDay.minusDays(1));
+        }
+    }
+
+    void nextDay() {
+        if (selectedDay != null && selectedDay.isBefore(date)) {
+            selectDay(selectedDay.plusDays(1));
+        }
     }
 
     void previousWeek() {
@@ -126,6 +151,7 @@ public final class HomeViewModel {
         dayRequest++;
         weekRequest++;
         historyRequest++;
+        detailRequest++;
         coordinator.cancel();
         stopGoal.run();
         stopSync.run();
@@ -157,11 +183,23 @@ public final class HomeViewModel {
         long request = ++weekRequest;
         worker.execute(() -> {
             var days = range.withEntries(steps.readDays(range.start(), range.through()));
-            var hours = steps.readHours(range.start(), range.start().plusDays(6));
             main.execute(() -> {
                 if (request == weekRequest) {
                     week = days;
-                    weekHours = hours;
+                    publish();
+                }
+            });
+        });
+    }
+
+    private void readDetail(LocalDate day) {
+        // Detail can advance beyond the selected Home week without changing it.
+        long request = ++detailRequest;
+        worker.execute(() -> {
+            var hours = steps.readHours(day, day);
+            main.execute(() -> {
+                if (request == detailRequest) {
+                    dayDetail = new DayDetail(hours);
                     publish();
                 }
             });
@@ -186,15 +224,10 @@ public final class HomeViewModel {
     }
 
     private HomeUiState snapshot() {
+        var detail = selectedDay == null ? null : new DayDetailUiState(selectedDay, dayDetail, selectedDay.isBefore(date));
         return new HomeUiState(displayedDate, week, today, todayLoaded, preferences.goal.value(), coordinator.state(),
                 history == null ? null : history.bestDay(),
-                history == null ? null : history.lifetimeSteps(), detail());
-    }
-    private DayDetail detail() {
-        if (selectedDay == null) return null;
-        return week.days().stream().filter(day -> day.date().equals(selectedDay)).findFirst()
-                .map(day -> new DayDetail(day, weekHours.stream()
-                        .filter(hour -> hour.day() == selectedDay.toEpochDay()).toList())).orElse(null);
+                history == null ? null : history.lifetimeSteps(), detail);
     }
 
     interface StepsHistory {
@@ -206,7 +239,7 @@ public final class HomeViewModel {
 }
 
 record HomeUiState(LocalDate date, WeeklySteps week, DailySteps today, boolean todayLoaded, int goal,
-        HealthConnectSyncState sync, DailySteps bestDay, Long lifetimeSteps, DayDetail detail) {
+        HealthConnectSyncState sync, DailySteps bestDay, Long lifetimeSteps, DayDetailUiState detail) {
     boolean showHealthConnectStatus() {
         // Loading and syncing are routine on launch. Only surface conditions worth opening Settings for.
         return switch (sync) {

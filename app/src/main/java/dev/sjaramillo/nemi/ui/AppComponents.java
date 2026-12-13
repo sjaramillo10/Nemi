@@ -6,8 +6,14 @@ import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
@@ -144,6 +150,51 @@ final class AppComponents {
         return view;
     }
 
+    static Button dateNavigation(Context context, int label, boolean forward, Palette colors,
+            Runnable onClick) {
+        var button = action(context, "", colors, onClick);
+        button.setContentDescription(context.getString(label));
+        button.setForeground(new Drawable() {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Path path = new Path();
+
+            {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(dp(context, 2));
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                paint.setStrokeJoin(Paint.Join.ROUND);
+            }
+
+            @Override public void draw(Canvas canvas) {
+                paint.setColor(button.isEnabled() ? colors.accent() : withAlpha(colors.text(), 0.38f));
+                float x = getBounds().exactCenterX();
+                float y = getBounds().exactCenterY();
+                boolean pointsRight = forward == (button.getLayoutDirection() != View.LAYOUT_DIRECTION_RTL);
+                float offset = dp(context, 2) * (pointsRight ? 1 : -1);
+                path.rewind();
+                path.moveTo(x - offset, y - dp(context, 5));
+                path.lineTo(x + offset, y);
+                path.lineTo(x - offset, y + dp(context, 5));
+                canvas.drawPath(path, paint);
+            }
+
+            @Override public void setAlpha(int alpha) {
+                paint.setAlpha(alpha);
+            }
+
+            @Override public void setColorFilter(ColorFilter colorFilter) {
+                paint.setColorFilter(colorFilter);
+            }
+
+            @Override @SuppressWarnings("deprecation")
+            public int getOpacity() {
+                return PixelFormat.TRANSLUCENT;
+            }
+        });
+        button.setForegroundGravity(Gravity.FILL);
+        return button;
+    }
+
     static Dialog showDialog(Context context, Palette colors, String title, View body,
             Runnable onDismiss) {
         var dialog = new Dialog(context);
@@ -158,7 +209,11 @@ final class AppComponents {
         var scrollParams = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1);
         scrollParams.topMargin = dp(context, 8);
         content.addView(scroll, scrollParams);
-        item(content, action(context, context.getString(R.string.close), colors, dialog::dismiss), 8);
+        var close = action(context, context.getString(R.string.close), colors, dialog::dismiss);
+        var closeParams = new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT);
+        closeParams.gravity = Gravity.END;
+        closeParams.topMargin = dp(context, 8);
+        content.addView(close, closeParams);
         dialog.setContentView(content);
         dialog.setOnDismissListener(ignored -> onDismiss.run());
         if (dialog.getWindow() != null) {

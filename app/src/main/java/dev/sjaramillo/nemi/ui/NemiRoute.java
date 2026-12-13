@@ -38,13 +38,14 @@ final class NemiRoute {
     private static final int READ_PERMISSION = 1;
     private static final int IMPORT_DOCUMENT = 2;
     private static final int EXPORT_DOCUMENT = 3;
-    private static final int SETTINGS_DURATION_MS = 240;
+    private static final int SCREEN_DURATION_MS = 240;
     private static final int SPLASH_CALLBACK_TIMEOUT_MS = 350;
+    private enum Screen { SETTINGS, DAILY_STEPS }
 
     private final Activity activity;
     private final HomeViewModel home;
     private final SettingsViewModel settings;
-    private final SettingsTransition navigation;
+    private final ScreenTransition navigation;
     private final FrameLayout layers;
     private final FrameLayout homeLayer;
     private final ColorDrawable homeScrim = new ColorDrawable(Color.BLACK);
@@ -54,33 +55,33 @@ final class NemiRoute {
     private final TodayGoalCelebration celebration;
     private final ViewTreeObserver.OnPreDrawListener ringFrames = this::presentRing;
     private final Runnable splashTimeout = this::finishLaunch;
-    private final OnBackAnimationCallback settingsBack = new OnBackAnimationCallback() {
+    private final OnBackAnimationCallback screenBack = new OnBackAnimationCallback() {
         @Override public void onBackStarted(BackEvent event) {
             int edge = event.getSwipeEdge();
             if ((edge == BackEvent.EDGE_LEFT || edge == BackEvent.EDGE_RIGHT)
                     && navigation.startBack(edge == BackEvent.EDGE_RIGHT ? -1 : 1)) {
-                cancelSettingsAnimation();
+                cancelScreenAnimation();
             }
         }
 
         @Override public void onBackProgressed(BackEvent event) {
             if (ValueAnimator.areAnimatorsEnabled()) {
                 navigation.progressBack(backPreview.getInterpolation(event.getProgress()));
-                positionSettings();
-            } else if (navigation.phase() == SettingsTransition.Phase.SWIPING) {
-                navigation.moveTo(SettingsTransition.Frame.REST);
-                positionSettings();
+                positionScreen();
+            } else if (navigation.phase() == ScreenTransition.Phase.SWIPING) {
+                navigation.moveTo(ScreenTransition.Frame.REST);
+                positionScreen();
             }
         }
 
         @Override public void onBackCancelled() {
             if (navigation.cancelBack()) {
-                settleSettings();
+                settleScreen();
             }
         }
 
         @Override public void onBackInvoked() {
-            closeSettings();
+            closeScreen();
         }
     };
     private final BroadcastReceiver dateChanges = new BroadcastReceiver() {
@@ -88,17 +89,22 @@ final class NemiRoute {
             home.refresh();
         }
     };
-    private boolean settingsBackRegistered;
+    private boolean screenBackRegistered;
+    private Screen activeScreen;
     private boolean started;
     private boolean waitingForSplash;
-    private ValueAnimator settingsAnimation;
+    private ValueAnimator screenAnimation;
     private boolean showPrivacy;
+    private boolean showStepTotalsInfo;
     private boolean revealHealthConnect;
     private boolean openedFromHealthConnect;
     private int homeScroll;
     private int settingsScroll;
+    private int dailyStepsScroll;
     private HomeScreen homeScreen;
     private SettingsScreen settingsScreen;
+    private DailyStepsScreen dailyStepsScreen;
+    private View dailyStepsOriginFocus;
     private Palette palette;
     private Dialog dialog;
     private DialogContent dialogContent;
@@ -111,14 +117,22 @@ final class NemiRoute {
         this.home = home;
         this.settings = settings;
         celebration = new TodayGoalCelebration(preferences, LocalDate::now);
-        navigation = new SettingsTransition(saved != null && saved.getBoolean("settings"));
+        if (saved != null && saved.getBoolean("settings")) {
+            activeScreen = Screen.SETTINGS;
+        } else if (saved != null && saved.containsKey("dailyStepsDay")) {
+            home.selectDay(LocalDate.ofEpochDay(saved.getLong("dailyStepsDay")));
+            if (home.uiState.value().detail() != null) {
+                activeScreen = Screen.DAILY_STEPS;
+            }
+        }
+        navigation = new ScreenTransition(activeScreen != null);
         layers = new FrameLayout(activity) {
             @Override public boolean onInterceptTouchEvent(MotionEvent event) {
-                return navigation.blocksSettingsTouch() || super.onInterceptTouchEvent(event);
+                return navigation.blocksScreenTouch() || super.onInterceptTouchEvent(event);
             }
 
             @Override public boolean onTouchEvent(MotionEvent event) {
-                return navigation.blocksSettingsTouch() || super.onTouchEvent(event);
+                return navigation.blocksScreenTouch() || super.onTouchEvent(event);
             }
 
             @Override public void onWindowFocusChanged(boolean hasWindowFocus) {
@@ -143,13 +157,17 @@ final class NemiRoute {
         homeLayer.setForeground(homeScrim);
         layers.addView(homeLayer, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         layers.addOnLayoutChangeListener((view, left, top, right, bottom,
-                oldLeft, oldTop, oldRight, oldBottom) -> positionSettings());
+                oldLeft, oldTop, oldRight, oldBottom) -> positionScreen());
         if (saved != null) {
             showPrivacy = saved.getBoolean("privacy");
+            showStepTotalsInfo = activeScreen == Screen.DAILY_STEPS && saved.getBoolean("stepTotalsInfo");
             revealHealthConnect = saved.getBoolean("revealHealthConnect");
             openedFromHealthConnect = saved.getBoolean("openedFromHealthConnect");
             homeScroll = saved.getInt("homeScroll");
             settingsScroll = saved.getInt("settingsScroll");
+            if (activeScreen == Screen.DAILY_STEPS) {
+                dailyStepsScroll = saved.getInt("dailyStepsScroll");
+            }
         } else {
             showPrivacy = opensPrivacyPolicy(activity.getIntent());
         }
@@ -197,8 +215,8 @@ final class NemiRoute {
         stopSettings.run();
         activity.unregisterReceiver(dateChanges);
         if (!navigation.canRebuild()) {
-            cancelSettingsAnimation();
-            finishSettingsTransition();
+            cancelScreenAnimation();
+            finishScreenTransition();
         }
     }
 
@@ -208,8 +226,8 @@ final class NemiRoute {
         layers.getViewTreeObserver().removeOnPreDrawListener(ringFrames);
         ringMotion.pause(false);
         homeScreen.stopCelebration();
-        cancelSettingsAnimation();
-        setSettingsBackRegistered(false);
+        cancelScreenAnimation();
+        setScreenBackRegistered(false);
         dismissDialog();
     }
 
@@ -236,13 +254,18 @@ final class NemiRoute {
 
     void saveState(Bundle out) {
         rememberScroll();
-        boolean restoreSettings = navigation.saveSettings();
+        boolean restoreSettings = activeScreen == Screen.SETTINGS && navigation.saveOpenScreen();
         out.putBoolean("settings", restoreSettings);
         out.putBoolean("privacy", showPrivacy);
         out.putBoolean("revealHealthConnect", revealHealthConnect);
         out.putBoolean("openedFromHealthConnect", openedFromHealthConnect);
         out.putInt("homeScroll", homeScroll);
         out.putInt("settingsScroll", restoreSettings ? settingsScroll : 0);
+        if (activeScreen == Screen.DAILY_STEPS && navigation.saveOpenScreen()) {
+            out.putLong("dailyStepsDay", home.uiState.value().detail().date().toEpochDay());
+            out.putInt("dailyStepsScroll", dailyStepsScroll);
+            out.putBoolean("stepTotalsInfo", showStepTotalsInfo);
+        }
         if (todayProgress.date() != null) {
             out.putLong("ringDate", todayProgress.date().toEpochDay());
             out.putFloat("ringFill", todayProgress.displayed());
@@ -258,17 +281,17 @@ final class NemiRoute {
         activity.startActivityForResult(intent, requestCode);
     }
 
-    private void setSettingsBackRegistered(boolean registered) {
-        if (settingsBackRegistered == registered) {
+    private void setScreenBackRegistered(boolean registered) {
+        if (screenBackRegistered == registered) {
             return;
         }
         var dispatcher = activity.getOnBackInvokedDispatcher();
         if (registered) {
-            dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, settingsBack);
+            dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, screenBack);
         } else {
-            dispatcher.unregisterOnBackInvokedCallback(settingsBack);
+            dispatcher.unregisterOnBackInvokedCallback(screenBack);
         }
-        settingsBackRegistered = registered;
+        screenBackRegistered = registered;
     }
 
     private boolean opensPrivacyPolicy(Intent intent) {
@@ -279,44 +302,66 @@ final class NemiRoute {
     }
 
     private void openSettings(boolean revealHealth) {
-        if (!navigation.open(settingsDirection())) {
+        if (navigation.coversHome()) {
             return;
         }
         openedFromHealthConnect = revealHealth;
         revealHealthConnect = revealHealth;
+        openScreen(Screen.SETTINGS);
+    }
+
+    private void openDailySteps(LocalDate day) {
+        if (navigation.coversHome()) {
+            return;
+        }
+        home.selectDay(day);
+        if (home.uiState.value().detail() != null) {
+            dailyStepsOriginFocus = homeScreen.root().findFocus();
+            openScreen(Screen.DAILY_STEPS);
+        }
+    }
+
+    private void openScreen(Screen screen) {
+        if (!navigation.open(screenDirection())) {
+            return;
+        }
+        activeScreen = screen;
         ringMotion.pause(true);
         homeScreen.stopCelebration();
         if (ValueAnimator.areAnimatorsEnabled()) {
             render();
         }
-        settleSettings();
+        settleScreen();
     }
 
-    private void closeSettings() {
-        if (!navigation.close(settingsDirection())) {
+    private void closeScreen() {
+        if (!navigation.close(screenDirection())) {
             return;
         }
         if (settingsScreen != null) {
             settingsScreen.stopInteraction();
+            revealHealthConnect = false;
+            settings.dismissFileMessage();
+        } else if (dailyStepsScreen != null) {
+            dailyStepsScreen.layout.stopInteraction();
         }
-        revealHealthConnect = false;
-        settings.dismissFileMessage();
-        settleSettings();
+        settleScreen();
     }
 
-    private int settingsDirection() {
+    private int screenDirection() {
         return layers.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? -1 : 1;
     }
 
-    private void positionSettings() {
+    private void positionScreen() {
         var frame = navigation.frame();
         float depth = frame.preview() * frame.opacity();
         float homeScale = 1f - 0.025f * depth;
         homeLayer.setScaleX(homeScale);
         homeLayer.setScaleY(homeScale);
         homeScrim.setAlpha(Math.round(38f * depth));
-        if (settingsScreen != null) {
-            var panel = settingsScreen.root();
+        View panel = settingsScreen != null ? settingsScreen.root()
+                : dailyStepsScreen == null ? null : dailyStepsScreen.layout.root;
+        if (panel != null) {
             float scale = frame.panelScale();
             panel.setTranslationX(frame.offset() * layers.getWidth());
             panel.setScaleX(scale);
@@ -327,49 +372,63 @@ final class NemiRoute {
         }
     }
 
-    private void settleSettings() {
-        cancelSettingsAnimation();
+    private void settleScreen() {
+        cancelScreenAnimation();
         var from = navigation.frame();
         var to = navigation.destination();
         if (from.equals(to) || !ValueAnimator.areAnimatorsEnabled()) {
-            finishSettingsTransition();
+            finishScreenTransition();
             return;
         }
         var animator = ValueAnimator.ofFloat(0f, 1f);
-        settingsAnimation = animator;
+        screenAnimation = animator;
         float distance = Math.min(1f, from.distanceTo(to));
-        animator.setDuration(Math.max(80, Math.round(SETTINGS_DURATION_MS * distance)));
+        animator.setDuration(Math.max(80, Math.round(SCREEN_DURATION_MS * distance)));
         animator.setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f));
         animator.addUpdateListener(frame -> {
             navigation.moveTo(from.toward(to, frame.getAnimatedFraction()));
-            positionSettings();
+            positionScreen();
         });
         animator.addListener(new AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(Animator animation) {
-                if (settingsAnimation == animation) {
-                    settingsAnimation = null;
-                    finishSettingsTransition();
+                if (screenAnimation == animation) {
+                    screenAnimation = null;
+                    finishScreenTransition();
                 }
             }
         });
         animator.start();
     }
 
-    private void cancelSettingsAnimation() {
-        if (settingsAnimation != null) {
-            var animator = settingsAnimation;
-            settingsAnimation = null;
+    private void cancelScreenAnimation() {
+        if (screenAnimation != null) {
+            var animator = screenAnimation;
+            screenAnimation = null;
             animator.cancel();
         }
     }
 
-    private void finishSettingsTransition() {
-        boolean closing = navigation.phase() == SettingsTransition.Phase.CLOSING;
+    private void finishScreenTransition() {
+        var closed = navigation.phase() == ScreenTransition.Phase.CLOSING ? activeScreen : null;
         navigation.finish();
+        if (closed != null) {
+            activeScreen = null;
+        }
+        if (closed == Screen.DAILY_STEPS) {
+            showStepTotalsInfo = false;
+            home.selectDay(null);
+        }
         render();
-        if (closing) {
+        if (closed == Screen.SETTINGS) {
             settingsScroll = 0;
             homeScreen.restoreFocus(openedFromHealthConnect);
+        } else if (closed == Screen.DAILY_STEPS) {
+            dailyStepsScroll = 0;
+            if (dailyStepsOriginFocus == null || !dailyStepsOriginFocus.isShown()
+                    || !dailyStepsOriginFocus.requestFocus()) {
+                homeScreen.restoreFocus(false);
+            }
+            dailyStepsOriginFocus = null;
         }
     }
 
@@ -379,6 +438,10 @@ final class NemiRoute {
         }
         if (settingsScreen != null) {
             settingsScroll = settingsScreen.scroll().getScrollY();
+        }
+        var detail = home.uiState.value().detail();
+        if (dailyStepsScreen != null && detail != null) {
+            dailyStepsScroll = dailyStepsScreen.scrollPositionToSave(detail.date());
         }
     }
 
@@ -421,7 +484,7 @@ final class NemiRoute {
             }
             homeLayer.removeAllViews();
             homeScreen = new HomeScreen(activity, colors, this::openSettings,
-                    home::previousWeek, home::nextWeek, home::selectDay);
+                    home::previousWeek, home::nextWeek, this::openDailySteps);
             homeScreen.bind(homeState, todayProgress.displayed());
             homeLayer.addView(homeScreen.root(), new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
             homeScreen.root().requestApplyInsets();
@@ -429,24 +492,25 @@ final class NemiRoute {
         } else {
             homeScreen.bind(homeState, todayProgress.displayed());
         }
-        if (covered) {
-            // Clearing a CSV result can rerender the route while Settings is still fading out.
-            if (navigation.phase() != SettingsTransition.Phase.CLOSING) {
+        // State can change while a screen is still fading out. Keep its last content until it exits.
+        if (navigation.phase() != ScreenTransition.Phase.CLOSING) {
+            if (activeScreen == Screen.SETTINGS) {
                 renderSettings(settingsState, colors, themeChanged);
+            } else if (activeScreen == Screen.DAILY_STEPS) {
+                renderDailySteps(homeState.detail(), colors, themeChanged);
+            } else {
+                removeScreen();
             }
-        } else if (settingsScreen != null) {
-            layers.removeView(settingsScreen.root());
-            settingsScreen = null;
         }
-        positionSettings();
-        setSettingsBackRegistered(covered);
-        updateDialog(settingsState, homeState.detail(), colors, themeChanged);
+        positionScreen();
+        setScreenBackRegistered(covered);
+        updateDialog(settingsState, colors, themeChanged);
         layers.invalidate();
     }
 
     private boolean presentRing() {
-        boolean homeVisible = started && !waitingForSplash && !navigation.coversHome() && dialog == null
-                && layers.hasWindowFocus();
+        boolean homeVisible = started && !waitingForSplash && !navigation.coversHome()
+                && dialog == null && layers.hasWindowFocus();
         boolean visible = homeVisible && homeScreen.isRingVisible();
         ringMotion.onFrame(homeScreen, visible);
         boolean animationsEnabled = ValueAnimator.areAnimatorsEnabled();
@@ -472,7 +536,7 @@ final class NemiRoute {
             if (settingsScreen != null) {
                 layers.removeView(settingsScreen.root());
             }
-            settingsScreen = new SettingsScreen(activity, colors, this::closeSettings,
+            settingsScreen = new SettingsScreen(activity, colors, this::closeScreen,
                     () -> activity.requestPermissions(new String[] {READ_STEPS}, READ_PERMISSION),
                     () -> home.refresh(true), settings::adjustGoal, settings::saveTheme,
                     () -> launchDocumentPicker(Intent.ACTION_OPEN_DOCUMENT, "text/*", IMPORT_DOCUMENT, null),
@@ -480,15 +544,7 @@ final class NemiRoute {
                             EXPORT_DOCUMENT, StepsCsv.fileName(LocalDate.now())),
                     settings::dismissFileMessage);
             settingsScreen.bind(state);
-            float cornerRadius = AppComponents.dp(activity, 28);
-            settingsScreen.root().setOutlineProvider(new ViewOutlineProvider() {
-                @Override public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(),
-                            cornerRadius * navigation.frame().preview());
-                }
-            });
-            layers.addView(settingsScreen.root(), new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
-            settingsScreen.root().requestApplyInsets();
+            attachScreen(settingsScreen.root());
             settingsScreen.restoreScroll(settingsScroll);
             settingsScreen.focusBack();
         } else {
@@ -500,16 +556,66 @@ final class NemiRoute {
         }
     }
 
-    private void updateDialog(SettingsUiState state, DayDetail detail, Palette colors, boolean themeChanged) {
+    private void attachScreen(View root) {
+        float cornerRadius = AppComponents.dp(activity, 28);
+        root.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View view, Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(),
+                        cornerRadius * navigation.frame().preview());
+            }
+        });
+        layers.addView(root, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+        root.requestApplyInsets();
+    }
+
+    private void removeScreen() {
+        if (settingsScreen != null) {
+            layers.removeView(settingsScreen.root());
+            settingsScreen = null;
+        }
+        if (dailyStepsScreen != null) {
+            layers.removeView(dailyStepsScreen.layout.root);
+            dailyStepsScreen = null;
+        }
+    }
+
+    private void runDailyStepsAction(Runnable action) {
+        if (activeScreen == Screen.DAILY_STEPS && navigation.saveOpenScreen()) {
+            action.run();
+        }
+    }
+
+    private void renderDailySteps(DayDetailUiState detail, Palette colors, boolean themeChanged) {
+        if (dailyStepsScreen == null || themeChanged) {
+            if (dailyStepsScreen != null) {
+                layers.removeView(dailyStepsScreen.layout.root);
+            }
+            dailyStepsScreen = new DailyStepsScreen(activity, colors, detail.date(), dailyStepsScroll, this::closeScreen,
+                    () -> runDailyStepsAction(() -> {
+                        showStepTotalsInfo = true;
+                        render();
+                    }),
+                    () -> runDailyStepsAction(home::previousDay), () -> runDailyStepsAction(home::nextDay));
+            dailyStepsScreen.bind(detail);
+            var layout = dailyStepsScreen.layout;
+            attachScreen(layout.root);
+            if (!layout.root.isInTouchMode()) {
+                layout.action.requestFocus();
+            }
+        } else {
+            dailyStepsScreen.bind(detail);
+        }
+    }
+
+    private void updateDialog(SettingsUiState state, Palette colors, boolean themeChanged) {
         DialogContent content = null;
         if (showPrivacy) {
             content = new DialogContent(R.string.privacy_title,
                     activity.getString(R.string.health_connect_privacy_policy));
+        } else if (showStepTotalsInfo) {
+            content = new DialogContent(R.string.about_step_totals, activity.getString(R.string.step_totals_explanation));
         } else if (!navigation.coversHome() && state.file().message() != null) {
             content = new DialogContent(R.string.backup_result, state.file().message());
-        }
-        if (content == null && !navigation.coversHome() && detail != null) {
-            content = new DialogContent(R.string.day_details, null, detail);
         }
         if (Objects.equals(content, dialogContent) && !themeChanged) {
             return;
@@ -518,17 +624,13 @@ final class NemiRoute {
         dialogContent = content;
         if (content != null) {
             int title = content.title();
-            var locale = activity.getResources().getConfiguration().getLocales().get(0);
-            var heading = content.detail() == null ? activity.getString(title)
-                    : java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL)
-                            .withLocale(locale).format(content.detail().day().date());
-            var body = content.detail() == null ? AppComponents.label(activity, content.message(), colors.text())
-                    : HourlyChart.create(activity, content.detail(), colors, locale);
+            var heading = activity.getString(title);
+            var body = AppComponents.label(activity, content.message(), colors.text());
             dialog = AppComponents.showDialog(activity, colors, heading, body, () -> {
                 if (title == R.string.privacy_title) {
                     showPrivacy = false;
-                } else if (title == R.string.day_details) {
-                    home.selectDay(null);
+                } else if (title == R.string.about_step_totals) {
+                    showStepTotalsInfo = false;
                 } else {
                     settings.dismissFileMessage();
                 }
@@ -545,9 +647,5 @@ final class NemiRoute {
         }
     }
 
-    private record DialogContent(int title, String message, DayDetail detail) {
-        DialogContent(int title, String message) {
-            this(title, message, null);
-        }
-    }
+    private record DialogContent(int title, String message) {}
 }

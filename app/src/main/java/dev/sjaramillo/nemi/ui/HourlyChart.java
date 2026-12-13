@@ -10,14 +10,14 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import dev.sjaramillo.nemi.R;
 import java.text.NumberFormat;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.FormatStyle;
 import java.time.format.TextStyle;
-import dev.sjaramillo.nemi.R;
-import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
 final class HourlyChart {
@@ -25,13 +25,35 @@ final class HourlyChart {
 
     static View create(Context context, DayDetail detail, Palette colors, Locale locale) {
         var content = column(context);
-        boolean hasTotal = detail.day().total() != null;
-        item(content, label(context, detail.total(locale), colors.text(), hasTotal ? 30 : 16, 600, false));
-        String coverage = detail.coverage(locale);
-        if (!coverage.isEmpty()) item(content, label(context, coverage, colors.secondary(), 14), 4);
-        if (detail.hours().isEmpty()) return content;
-
         var numbers = NumberFormat.getIntegerInstance(locale);
+        String missing = context.getString(R.string.missing_hour_value);
+        if (!detail.hours().isEmpty()) {
+            item(content, table(context, detail, colors, locale, numbers, missing));
+        }
+        var total = detail.hourlyTotal();
+        String value = total == null ? missing : numbers.format(total);
+        var totalRow = row(context);
+        totalRow.setMinimumHeight(dp(context, 40));
+        totalRow.setScreenReaderFocusable(true);
+        totalRow.setContentDescription(context.getString(R.string.hourly_total_spoken,
+                total == null ? context.getString(R.string.hourly_total_unavailable) : value));
+        var caption = label(context, context.getString(R.string.hourly_total), colors.text(), 14, 700, false);
+        var count = label(context, value, colors.text(), 14, 700, false);
+        caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        count.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        weighted(totalRow, caption);
+        totalRow.addView(count);
+        item(content, divider(context, colors), 8, dp(context, 1));
+        item(content, totalRow, 2);
+        item(content, divider(context, colors), 2, dp(context, 1));
+        item(content, label(context, context.getString(R.string.no_hourly_detail), colors.secondary(), 12), 12);
+        item(content, label(context, context.getString(R.string.hourly_total_note), colors.secondary(), 12), 4);
+        return content;
+    }
+
+    private static View table(Context context, DayDetail detail, Palette colors, Locale locale,
+            NumberFormat numbers, String missing) {
+        var content = column(context);
         var clock = DateTimeFormatter.ofPattern("HH:mm", locale);
         long maximum = 0;
         int[] counts = new int[24];
@@ -42,25 +64,26 @@ final class HourlyChart {
 
         var body = column(context);
         int timeWidth = 0;
-        int countWidth = textWidth(label(context, "Steps", colors.secondary(), 12, 600, false));
+        var unit = label(context, context.getString(R.string.hourly_steps_column), colors.secondary(), 13, 600, false);
+        int countWidth = textWidth(unit);
         for (var entry : detail.rows()) {
             var interval = entry.interval();
             var time = interval == null ? LocalTime.of(entry.hour(), 0) : interval.start().toLocalTime();
             String caption = clock.format(time);
             if (interval != null && counts[entry.hour()] > 1) caption += " " + interval.start().getOffset();
             var line = row(context);
-            var tick = label(context, caption, colors.secondary(), 12);
+            var tick = label(context, caption, colors.secondary(), 14);
             line.addView(tick);
             timeWidth = Math.max(timeWidth, textWidth(tick));
             Long steps = interval == null ? null : interval.steps();
             var bar = new Bar(context, colors, steps, maximum);
-            line.addView(bar, new LinearLayout.LayoutParams(0, dp(context, 16), 1));
-            String value = steps == null ? "—" : numbers.format(steps);
-            var count = label(context, value, steps == null ? colors.secondary() : colors.text(), 12);
+            line.addView(bar, new LinearLayout.LayoutParams(0, dp(context, 22), 1));
+            String value = steps == null ? missing : numbers.format(steps);
+            var count = label(context, value, steps == null ? colors.secondary() : colors.text(), 14);
             count.setGravity(Gravity.END);
             line.addView(count);
             countWidth = Math.max(countWidth, textWidth(count));
-            line.setMinimumHeight(dp(context, 19));
+            line.setMinimumHeight(dp(context, 32));
             line.setScreenReaderFocusable(true);
             if (interval == null) {
                 var spokenClock = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale);
@@ -83,19 +106,17 @@ final class HourlyChart {
             line.getChildAt(2).getLayoutParams().width = countWidth + dp(context, 8);
         }
         var axis = row(context);
-        axis.addView(label(context, "Hour", colors.secondary(), 12, 600, false),
+        axis.addView(label(context, context.getString(R.string.hour_of_day), colors.secondary(), 13, 600, false),
                 new LinearLayout.LayoutParams(timeWidth + dp(context, 10), WRAP_CONTENT));
         var scale = row(context);
         weighted(scale, label(context, "0", colors.secondary(), 11));
         if (maximum > 0) scale.addView(label(context, numbers.format(maximum), colors.secondary(), 11));
         weighted(axis, scale);
-        var unit = label(context, "Steps", colors.secondary(), 12, 600, false);
         unit.setGravity(Gravity.END);
         axis.addView(unit, new LinearLayout.LayoutParams(countWidth + dp(context, 8), WRAP_CONTENT));
-        item(content, axis, 16);
+        item(content, axis);
         item(content, divider(context, colors), 4, dp(context, 1));
         item(content, body, 6);
-        item(content, label(context, "—  No hourly detail", colors.secondary(), 12), 6);
         return content;
     }
 
