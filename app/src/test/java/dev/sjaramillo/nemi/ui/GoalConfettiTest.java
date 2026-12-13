@@ -2,6 +2,7 @@ package dev.sjaramillo.nemi.ui;
 
 import static org.junit.Assert.*;
 
+import java.util.Arrays;
 import org.junit.Test;
 
 public final class GoalConfettiTest {
@@ -29,6 +30,28 @@ public final class GoalConfettiTest {
                 assertTrue(cell);
             }
         }
+    }
+
+    @Test
+    public void givenTheGoalBurst_whenItStarts_thenSeventyPiecesSpreadQuicklyAcrossTheCard() {
+        // Given
+        int centerX = 196;
+        int centerY = 380;
+        var burst = GoalConfetti.launch(centerX, centerY, 360, 340, 880, 1f, new int[] {1, 2});
+
+        // When
+        float time = 0.1f;
+        double horizontalSpread = Arrays.stream(burst.particles())
+                .mapToDouble(particle -> Math.abs(burst.xAt(particle, time) - centerX))
+                .max().orElseThrow();
+        double upwardSpread = Arrays.stream(burst.particles())
+                .mapToDouble(particle -> centerY - burst.yAt(particle, time))
+                .max().orElseThrow();
+
+        // Then
+        assertEquals(70, burst.particles().length);
+        assertTrue(horizontalSpread > 70);
+        assertTrue(upwardSpread > 70);
     }
 
     @Test

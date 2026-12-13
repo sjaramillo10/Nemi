@@ -14,7 +14,7 @@ import java.util.Random;
 
 /** A burst from the Today ring that falls through the Home screen. */
 final class GoalConfetti extends Drawable {
-    private static final int PARTICLE_COUNT = 35;
+    private static final int PARTICLE_COUNT = 70;
     private static final int DURATION_MS = 1550;
 
     private final View screen;
@@ -104,7 +104,7 @@ final class GoalConfetti extends Drawable {
             double angle = 2 * Math.PI * (index + random.nextFloat() * 0.75f) / particles.length;
             float speed = 0.55f + random.nextFloat() * 0.45f;
             float travelX = (float) Math.cos(angle) * cardWidth * 0.46f * speed;
-            float velocityY = (float) Math.sin(angle) * cardHeight * 2.3f * speed;
+            float velocityY = (float) Math.sin(angle) * cardHeight * 3f * speed;
             strongestUpwardVelocity = Math.max(strongestUpwardVelocity, -velocityY);
             particles[index] = new Particle(travelX, velocityY, density * (3f + random.nextFloat() * 2f),
                     120 + random.nextInt(240), colors[index % colors.length]);
@@ -116,8 +116,8 @@ final class GoalConfetti extends Drawable {
 
     record Burst(float centerX, float centerY, float gravity, Particle[] particles) {
         float xAt(Particle particle, float time) {
-            // Horizontal momentum dissipates while all pieces share the same downward acceleration.
-            float expansion = 1f - (float) Math.pow(1f - time, 5);
+            // Accelerate the initial spread without sending pieces past the sides of the card.
+            float expansion = 1f - (float) Math.pow(1f - time, 6.5);
             return centerX + particle.travelX() * expansion;
         }
 
