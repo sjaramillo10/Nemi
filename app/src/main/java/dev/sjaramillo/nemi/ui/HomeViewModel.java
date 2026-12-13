@@ -3,6 +3,7 @@ package dev.sjaramillo.nemi.ui;
 import dev.sjaramillo.nemi.R;
 import dev.sjaramillo.nemi.State;
 import dev.sjaramillo.nemi.data.DailySteps;
+import dev.sjaramillo.nemi.data.HourlySteps;
 import dev.sjaramillo.nemi.data.HealthConnectSyncCoordinator;
 import dev.sjaramillo.nemi.data.HealthConnectSyncState;
 import dev.sjaramillo.nemi.data.StepHistoryStats;
@@ -35,6 +36,8 @@ public final class HomeViewModel {
     private WeekRange requestedRange;
     private DailySteps today;
     private WeeklySteps week;
+    private List<HourlySteps> weekHours = List.of();
+    private LocalDate selectedDay;
     private StepHistoryStats history;
     final State<HomeUiState> uiState;
 
@@ -46,6 +49,9 @@ public final class HomeViewModel {
             }
             @Override public List<DailySteps> readDays(LocalDate start, LocalDate end) {
                 return steps.readDays(start, end);
+            }
+            @Override public List<HourlySteps> readHours(LocalDate start, LocalDate end) {
+                return steps.readHours(start.toEpochDay(), end.toEpochDay());
             }
             @Override public StepHistoryStats historyStats() {
                 return steps.historyStats();
@@ -79,6 +85,11 @@ public final class HomeViewModel {
             firstDay = value;
             readWeek(false);
         }
+    }
+
+    void selectDay(LocalDate day) {
+        selectedDay = day;
+        publish();
     }
 
     void previousWeek() {
@@ -144,9 +155,11 @@ public final class HomeViewModel {
         long request = ++weekRequest;
         worker.execute(() -> {
             var days = range.withEntries(steps.readDays(range.start(), range.through()));
+            var hours = steps.readHours(range.start(), range.start().plusDays(6));
             main.execute(() -> {
                 if (request == weekRequest) {
                     week = days;
+                    weekHours = hours;
                     publish();
                 }
             });
@@ -173,17 +186,25 @@ public final class HomeViewModel {
     private HomeUiState snapshot() {
         return new HomeUiState(displayedDate, week, today, preferences.goal.value(), coordinator.state(),
                 history == null ? null : history.bestDay(),
-                history == null ? null : history.lifetimeSteps());
+                history == null ? null : history.lifetimeSteps(), detail());
     }
+    private DayDetail detail() {
+        if (selectedDay == null) return null;
+        return week.days().stream().filter(day -> day.date().equals(selectedDay)).findFirst()
+                .map(day -> new DayDetail(day, weekHours.stream()
+                        .filter(hour -> hour.day() == selectedDay.toEpochDay()).toList())).orElse(null);
+    }
+
     interface StepsHistory {
         Runnable observeChanges(Runnable observer);
         List<DailySteps> readDays(LocalDate start, LocalDate end);
+        List<HourlySteps> readHours(LocalDate start, LocalDate end);
         StepHistoryStats historyStats();
     }
 }
 
 record HomeUiState(LocalDate date, WeeklySteps week, DailySteps today, int goal,
-        HealthConnectSyncState sync, DailySteps bestDay, Long lifetimeSteps) {
+        HealthConnectSyncState sync, DailySteps bestDay, Long lifetimeSteps, DayDetail detail) {
     Integer todayEmptyMessage() {
         if (today != null) {
             return null;

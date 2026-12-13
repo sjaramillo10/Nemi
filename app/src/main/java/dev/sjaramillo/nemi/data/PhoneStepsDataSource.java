@@ -5,6 +5,12 @@ import static android.health.connect.datatypes.StepsRecord.STEPS_COUNT_TOTAL;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.health.connect.TimeInstantRangeFilter;
+import android.health.connect.AggregateRecordsGroupedByDurationResponse;
+import java.time.ZoneId;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
 import android.content.pm.PackageManager;
 import android.hardware.Sensor;
 import android.hardware.SensorManager;
@@ -59,25 +65,73 @@ public final class PhoneStepsDataSource {
         return hasPermission ? Access.Available : Access.PermissionRequired;
     }
 
-    CompletableFuture<Map<LocalDate, Long>> readDailySteps(LocalDate start, LocalDate end) {
+    CompletableFuture<HealthConnectStepCacheSynchronizer.Window> readWindow(
+            LocalDate start, LocalDate end, ZoneId zone) {
         var manager = Objects.requireNonNull(context.getSystemService(HealthConnectManager.class));
+        var origin = supportsCurrentDeviceOrigin(Build.VERSION.SDK_INT, extensionVersion())
+                ? currentDeviceOrigin(manager) : CompletableFuture.<String>completedFuture(null);
+        return origin.thenCompose(name -> {
+            var origins = originPackages(name);
+            var daily = readDailySteps(manager, start, end, origins);
+            CompletableFuture<List<HourlySteps>> hourly = CompletableFuture.completedFuture(new ArrayList<>());
+            for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
+                LocalDate day = date;
+                hourly = hourly.thenCompose(hours -> readHours(manager, day, zone, origins)
+                        .thenApply(rows -> {
+                            hours.addAll(rows);
+                            return hours;
+                        }));
+            }
+            return daily.thenCombine(hourly, (totals, hours) ->
+                    new HealthConnectStepCacheSynchronizer.Window(start, end, zone, totals, List.copyOf(hours)));
+        });
+    }
+
+    private CompletableFuture<List<HourlySteps>> readHours(HealthConnectManager manager,
+            LocalDate date, ZoneId zone, Set<String> origins) {
+        var start = date.atStartOfDay(zone).toInstant();
+        var end = date.plusDays(1).atStartOfDay(zone).toInstant();
+        if (!start.isBefore(end)) return CompletableFuture.completedFuture(List.of());
+        var range = new TimeInstantRangeFilter.Builder().setStartTime(start).setEndTime(end).build();
+        var request = request(range, origins);
+        var future = new CompletableFuture<List<AggregateRecordsGroupedByDurationResponse<Long>>>();
+        manager.aggregateGroupByDuration(request, Duration.ofHours(1), context.getMainExecutor(), receiver(future));
+        return future.thenApply(buckets -> {
+            var hours = new ArrayList<HourlySteps>();
+            for (var bucket : buckets) {
+                Long count = bucket.get(STEPS_COUNT_TOTAL);
+                var hour = hourlyBucket(start, end, zone, bucket.getStartTime(), bucket.getEndTime(), count);
+                if (hour != null) hours.add(hour);
+            }
+            return hours;
+        });
+    }
+
+    static HourlySteps hourlyBucket(Instant start, Instant end, ZoneId zone,
+            Instant from, Instant providerEnd, Long count) {
+        var through = providerEnd.isAfter(end) ? end : providerEnd;
+        if (count == null || from.isBefore(start) || !from.isBefore(through)) return null;
+        return new HourlySteps(from.atZone(zone).toOffsetDateTime(), through.atZone(zone).toOffsetDateTime(),
+                count, false);
+    }
+
+    private AggregateRecordsRequest<Long> request(android.health.connect.TimeRangeFilter range, Set<String> origins) {
+        var builder = new AggregateRecordsRequest.Builder<Long>(range).addAggregationType(STEPS_COUNT_TOTAL);
+        for (String name : origins) {
+            builder.addDataOriginsFilter(new DataOrigin.Builder().setPackageName(name).build());
+        }
+        return builder.build();
+    }
+
+    private CompletableFuture<Map<LocalDate, Long>> readDailySteps(HealthConnectManager manager,
+            LocalDate start, LocalDate end, Set<String> origins) {
         var range = new LocalTimeRangeFilter.Builder()
                 .setStartTime(start.atStartOfDay())
                 .setEndTime(end.plusDays(1).atStartOfDay())
                 .build();
-        var request = new AggregateRecordsRequest.Builder<Long>(range)
-                .addAggregationType(STEPS_COUNT_TOTAL);
-        var origin = supportsCurrentDeviceOrigin(Build.VERSION.SDK_INT, extensionVersion())
-                ? currentDeviceOrigin(manager) : CompletableFuture.<String>completedFuture(null);
-        return origin.thenCompose(packageName -> {
-            for (String entry : originPackages(packageName)) {
-                request.addDataOriginsFilter(new DataOrigin.Builder().setPackageName(entry).build());
-            }
-            var future = new CompletableFuture<List<AggregateRecordsGroupedByPeriodResponse<Long>>>();
-            manager.aggregateGroupByPeriod(request.build(), Period.ofDays(1),
-                    context.getMainExecutor(), receiver(future));
-            return future;
-        }).thenApply(buckets -> {
+        var future = new CompletableFuture<List<AggregateRecordsGroupedByPeriodResponse<Long>>>();
+        manager.aggregateGroupByPeriod(request(range, origins), Period.ofDays(1), context.getMainExecutor(), receiver(future));
+        return future.thenApply(buckets -> {
             var totals = new HashMap<LocalDate, Long>();
             for (var bucket : buckets) {
                 Long steps = bucket.get(STEPS_COUNT_TOTAL);

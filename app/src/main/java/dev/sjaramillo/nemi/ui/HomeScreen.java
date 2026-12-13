@@ -19,6 +19,7 @@ final class HomeScreen {
     private final Palette colors;
     private final Runnable onPreviousWeek;
     private final Runnable onNextWeek;
+    private final Consumer<java.time.LocalDate> onDay;
     private final ScreenLayout screen;
     private final LinearLayout today;
     private final LinearLayout week;
@@ -29,7 +30,8 @@ final class HomeScreen {
     private HomeUiState previous;
 
     HomeScreen(Context context, Palette colors, Consumer<Boolean> onOpenSettings,
-            Runnable onPreviousWeek, Runnable onNextWeek) {
+            Runnable onPreviousWeek, Runnable onNextWeek, Consumer<java.time.LocalDate> onDay) {
+        this.onDay = onDay;
         this.context = context;
         this.colors = colors;
         this.onPreviousWeek = onPreviousWeek;
@@ -92,7 +94,7 @@ final class HomeScreen {
         if (old == null || !state.week().equals(old.week()) || state.goal() != old.goal()
                 || !state.date().equals(old.date())) {
             week.removeAllViews();
-            item(week, StepCharts.weekChart(context, state, colors, onPreviousWeek, onNextWeek));
+            item(week, StepCharts.weekChart(context, state, colors, onPreviousWeek, onNextWeek, onDay));
         }
         if (old == null || !Objects.equals(state.bestDay(), old.bestDay())
                 || !Objects.equals(state.lifetimeSteps(), old.lifetimeSteps())) {

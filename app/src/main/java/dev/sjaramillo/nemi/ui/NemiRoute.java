@@ -198,7 +198,7 @@ final class NemiRoute {
                 rememberScroll();
                 settingsScreen = null;
                 homeScreen = new HomeScreen(activity, colors, this::openSettings,
-                        home::previousWeek, home::nextWeek);
+                        home::previousWeek, home::nextWeek, home::selectDay);
                 homeScreen.bind(homeState);
                 activity.setContentView(homeScreen.root());
                 homeScreen.restoreScroll(homeScroll);
@@ -206,7 +206,7 @@ final class NemiRoute {
                 homeScreen.bind(homeState);
             }
         }
-        updateDialog(settingsState, colors, themeChanged);
+        updateDialog(settingsState, homeState.detail(), colors, themeChanged);
     }
 
     private void renderSettings(SettingsUiState state, Palette colors, boolean themeChanged) {
@@ -232,13 +232,16 @@ final class NemiRoute {
         }
     }
 
-    private void updateDialog(SettingsUiState state, Palette colors, boolean themeChanged) {
+    private void updateDialog(SettingsUiState state, DayDetail detail, Palette colors, boolean themeChanged) {
         DialogContent content = null;
         if (showPrivacy) {
             content = new DialogContent(R.string.privacy_title,
                     activity.getString(R.string.health_connect_privacy_policy));
         } else if (!showSettings && state.file().message() != null) {
             content = new DialogContent(R.string.backup_result, state.file().message());
+        }
+        if (content == null && !showSettings && detail != null) {
+            content = new DialogContent(R.string.day_details, null, detail);
         }
         if (Objects.equals(content, dialogContent) && !themeChanged) {
             return;
@@ -247,9 +250,17 @@ final class NemiRoute {
         dialogContent = content;
         if (content != null) {
             int title = content.title();
-            dialog = AppComponents.showDialog(activity, colors, title, content.message(), () -> {
+            var locale = activity.getResources().getConfiguration().getLocales().get(0);
+            var heading = content.detail() == null ? activity.getString(title)
+                    : java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL)
+                            .withLocale(locale).format(content.detail().day().date());
+            var body = content.detail() == null ? AppComponents.label(activity, content.message(), colors.text())
+                    : HourlyChart.create(activity, content.detail(), colors, locale);
+            dialog = AppComponents.showDialog(activity, colors, heading, body, () -> {
                 if (title == R.string.privacy_title) {
                     showPrivacy = false;
+                } else if (title == R.string.day_details) {
+                    home.selectDay(null);
                 } else {
                     settings.dismissFileMessage();
                 }
@@ -266,5 +277,9 @@ final class NemiRoute {
         }
     }
 
-    private record DialogContent(int title, String message) {}
+    private record DialogContent(int title, String message, DayDetail detail) {
+        DialogContent(int title, String message) {
+            this(title, message, null);
+        }
+    }
 }
