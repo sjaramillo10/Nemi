@@ -31,16 +31,27 @@ public final class StepsCsv {
         var dates = new TreeMap<Long, List<String>>();
         for (var entry : history.days()) {
             if (DailySteps.isSupportedDay(entry.day())) {
-                dates.computeIfAbsent(entry.day(), ignored -> new ArrayList<>()).add(
+                rowsFor(dates, entry.day()).add(
                         "day," + LocalDate.ofEpochDay(entry.day()) + ",," + Math.max(entry.steps(), 0));
             }
         }
         var format = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
-        history.hours().stream().sorted(Comparator.comparing(hour -> hour.start().toInstant()))
-                .forEach(hour -> dates.computeIfAbsent(hour.day(), ignored -> new ArrayList<>()).add(
-                        "hour," + format.format(hour.start()) + "," + format.format(hour.end()) + "," + hour.steps()));
-        dates.values().forEach(rows -> rows.forEach(row -> csv.append(row).append('\n')));
+        var hours = new ArrayList<>(history.hours());
+        hours.sort(Comparator.comparing(hour -> hour.start().toInstant()));
+        for (var hour : hours) {
+            rowsFor(dates, hour.day()).add(
+                    "hour," + format.format(hour.start()) + "," + format.format(hour.end()) + "," + hour.steps());
+        }
+        for (var rows : dates.values()) {
+            for (String row : rows) {
+                csv.append(row).append('\n');
+            }
+        }
         return csv.toString();
+    }
+
+    private static List<String> rowsFor(TreeMap<Long, List<String>> dates, long day) {
+        return dates.computeIfAbsent(day, ignored -> new ArrayList<>());
     }
 
     public static Import decode(String csv) {
