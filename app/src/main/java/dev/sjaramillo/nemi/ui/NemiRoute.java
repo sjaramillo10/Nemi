@@ -440,13 +440,14 @@ final class NemiRoute {
     }
 
     private boolean presentRing() {
-        boolean visible = started && !waitingForSplash && !navigation.coversHome() && dialog == null
-                && layers.hasWindowFocus() && homeScreen.isRingVisible();
+        boolean homeVisible = started && !waitingForSplash && !navigation.coversHome() && dialog == null
+                && layers.hasWindowFocus();
+        boolean visible = homeVisible && homeScreen.isRingVisible();
         ringMotion.onFrame(homeScreen, visible);
         boolean animationsEnabled = ValueAnimator.areAnimatorsEnabled();
         HomeUiState state = home.uiState.value();
         float displayed = todayProgress.displayed();
-        if (!visible || !animationsEnabled || !celebration.atGoal(state, displayed)) {
+        if (!homeVisible || !animationsEnabled || !celebration.atGoal(state, displayed)) {
             homeScreen.stopCelebration();
         }
         if (celebration.shouldPlay(state, displayed, visible, animationsEnabled)) {
