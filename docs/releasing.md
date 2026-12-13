@@ -21,6 +21,20 @@ of the source branch. Set the version name and code in
 Use the version name as the tag, such as `0.2.0`. Build from a clean checkout
 of the tagged commit.
 
+## Prepare release notes
+
+In the version bump PR, move the entries shipping in this release from
+[`CHANGELOG.md`](../CHANGELOG.md)'s `Unreleased` section into a new section
+headed `## <version> — YYYY-MM-DD`. Keep `Unreleased` at the top for future
+changes.
+
+For a patch release, use the changelog on the patch branch and include only
+what ships from that branch. When bringing the patch back into `develop`,
+preserve its versioned section and any unrelated `Unreleased` entries.
+
+Copy the version's entries into the GitHub Release description. Use those
+same entries as the basis for the release announcement.
+
 ## Build and sign locally
 
 Use the same RSA-3072 signing key for each release. Keep it in a

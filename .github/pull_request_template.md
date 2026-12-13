@@ -10,6 +10,13 @@ For a closing link, verify that the issue appears under Development before
 requesting review.
 -->
 
+## Changelog
+
+<!-- Choose the applicable item. -->
+
+- [ ] Added a user-facing entry in `CHANGELOG.md` under `Unreleased`.
+- [ ] Internal-only change with no user-visible impact.
+
 ## Screenshots/videos
 
 <!--
