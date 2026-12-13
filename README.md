@@ -10,6 +10,10 @@ Nemi is a personal app with three priorities, in this order.
 2. Look beautiful.
 3. Be as lightweight as possible.
 
+Everyday interactions should feel thoughtfully designed, and step history should
+be easy to take with you. The app is kept small by making careful choices about
+what ships.
+
 <p>
   <img src="media/home-light.png" alt="Nemi Home in light mode with synthetic step data" width="300">
   <img src="media/home-dark.png" alt="Nemi Home in dark mode with synthetic step data" width="300">
