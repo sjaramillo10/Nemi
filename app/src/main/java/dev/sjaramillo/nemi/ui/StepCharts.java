@@ -8,11 +8,8 @@ import static dev.sjaramillo.nemi.ui.StatsSummary.stepMetric;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.PixelFormat;
-import android.graphics.drawable.Drawable;
 import android.icu.number.Notation;
 import android.icu.number.NumberFormatter;
 import android.icu.number.Precision;
@@ -96,15 +93,16 @@ final class StepCharts {
         String unit = context.getString(R.string.steps_unit);
         var card = card(context, R.string.weekly_rhythm, colors);
         var navigation = row(context);
-        navigation.addView(weekNavigation(context, R.string.previous_week, false, colors, true, onPreviousWeek));
+        navigation.addView(dateNavigation(context, R.string.previous_week, false, colors, onPreviousWeek));
         LocalDate start = week.days().get(0).date();
         LocalDate end = week.days().get(week.days().size() - 1).date();
         var range = label(context, displayWeekRange(start, end, state.date().getYear(), locale),
                 colors.secondary(), 14, 400, true);
         range.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         weighted(navigation, range);
-        navigation.addView(weekNavigation(context, R.string.next_week, true, colors,
-                week.range().canGoNext(), onNextWeek));
+        var next = dateNavigation(context, R.string.next_week, true, colors, onNextWeek);
+        next.setEnabled(week.range().canGoNext());
+        navigation.addView(next);
         item(card, navigation);
 
         if (week.isEmpty()) {
@@ -131,52 +129,6 @@ final class StepCharts {
         return card;
     }
 
-    private static View weekNavigation(Context context, int label, boolean forward, Palette colors,
-            boolean enabled, Runnable onClick) {
-        var button = action(context, "", colors, onClick);
-        button.setContentDescription(context.getString(label));
-        button.setEnabled(enabled);
-        button.setForeground(new Drawable() {
-            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            private final Path path = new Path();
-
-            {
-                paint.setColor(enabled ? colors.accent() : withAlpha(colors.text(), 0.38f));
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(dp(context, 2));
-                paint.setStrokeCap(Paint.Cap.ROUND);
-                paint.setStrokeJoin(Paint.Join.ROUND);
-            }
-
-            @Override public void draw(Canvas canvas) {
-                float x = getBounds().exactCenterX();
-                float y = getBounds().exactCenterY();
-                boolean pointsRight = forward == (button.getLayoutDirection() != View.LAYOUT_DIRECTION_RTL);
-                float offset = dp(context, 2) * (pointsRight ? 1 : -1);
-                path.rewind();
-                path.moveTo(x - offset, y - dp(context, 5));
-                path.lineTo(x + offset, y);
-                path.lineTo(x - offset, y + dp(context, 5));
-                canvas.drawPath(path, paint);
-            }
-
-            @Override public void setAlpha(int alpha) {
-                paint.setAlpha(alpha);
-            }
-
-            @Override public void setColorFilter(ColorFilter colorFilter) {
-                paint.setColorFilter(colorFilter);
-            }
-
-            @Override @SuppressWarnings("deprecation")
-            public int getOpacity() {
-                return PixelFormat.TRANSLUCENT;
-            }
-        });
-        button.setForegroundGravity(Gravity.FILL);
-        return button;
-    }
-
     private static View weekBar(Context context, WeekDay day, LocalDate today, Locale locale,
             long maximum, int goal, Palette colors, Runnable onClick) {
         Long steps = day.total() == null ? null : day.total().steps();
@@ -197,20 +149,22 @@ final class StepCharts {
             description.add(context.getString(R.string.from_backup));
         }
         var bar = column(context);
-        var background = new TypedValue();
-        context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, background, true);
-        bar.setBackgroundResource(background.resourceId);
-        bar.setOnClickListener(ignored -> onClick.run());
-        bar.setFocusable(true);
-        bar.setDefaultFocusHighlightEnabled(true);
-        bar.setAccessibilityDelegate(new View.AccessibilityDelegate() {
-            @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
-                super.onInitializeAccessibilityNodeInfo(host, info);
-                info.setClassName("android.widget.Button");
-                info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
-                        AccessibilityNodeInfo.ACTION_CLICK, context.getString(R.string.show_day_details)));
-            }
-        });
+        if (!day.date().isAfter(today)) {
+            var background = new TypedValue();
+            context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, background, true);
+            bar.setBackgroundResource(background.resourceId);
+            bar.setOnClickListener(ignored -> onClick.run());
+            bar.setFocusable(true);
+            bar.setDefaultFocusHighlightEnabled(true);
+            bar.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+                @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+                    super.onInitializeAccessibilityNodeInfo(host, info);
+                    info.setClassName("android.widget.Button");
+                    info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
+                            AccessibilityNodeInfo.ACTION_CLICK, context.getString(R.string.show_day_details)));
+                }
+            });
+        }
         bar.setScreenReaderFocusable(true);
         bar.setContentDescription(description.toString());
         pad(bar, 2, 4);

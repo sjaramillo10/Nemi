@@ -391,9 +391,9 @@ public class HomeUiStateTest {
 
         // When
         fixture.home.selectDay(TODAY.minusDays(1));
-        var yesterday = fixture.home.uiState.value().detail();
+        var yesterday = fixture.home.uiState.value().detail().detail();
         fixture.home.selectDay(TODAY);
-        var today = fixture.home.uiState.value().detail();
+        var today = fixture.home.uiState.value().detail().detail();
         fixture.home.selectDay(null);
 
         // Then
@@ -406,7 +406,7 @@ public class HomeUiStateTest {
     }
 
     @Test
-    public void givenOlderWeekRead_whenSelectionReceivesNewHours_thenLateResultPreservesSelectedDetail() {
+    public void givenOlderDetailRead_whenSelectionReceivesNewHours_thenLateResultPreservesSelectedDetail() {
         // Given
         var worker = new ArrayDeque<Runnable>();
         var main = new ArrayDeque<Runnable>();
@@ -429,8 +429,66 @@ public class HomeUiStateTest {
         drain(older);
 
         // Then
-        assertEquals(List.of(hour), fixture.home.uiState.value().detail().hours());
-        assertEquals(CURRENT, fixture.home.uiState.value().detail().day().total());
+        var detail = fixture.home.uiState.value().detail().detail();
+        assertEquals(List.of(hour), detail.hours());
+        assertEquals(CURRENT, detail.day().total());
+    }
+
+    @Test
+    public void givenTodayStartsTheHomeWeek_whenBrowsingDailySteps_thenLoadsThePreviousWeekAndStopsAtToday() {
+        // Given
+        var fixture = new Fixture();
+        fixture.home.updateFirstDayOfWeek(SUNDAY);
+        var yesterday = TODAY.minusDays(1);
+        var backup = new DailySteps(yesterday.toEpochDay(), 8_000, true);
+        fixture.history.commit(List.of(backup, CURRENT));
+        var week = fixture.home.uiState.value().week();
+        fixture.home.selectDay(TODAY);
+
+        // When
+        fixture.home.previousDay();
+        var previous = fixture.home.uiState.value().detail();
+        fixture.home.nextDay();
+        fixture.home.nextDay();
+        var current = fixture.home.uiState.value().detail();
+        fixture.home.selectDay(null);
+
+        // Then
+        assertEquals(yesterday, previous.date());
+        assertTrue(previous.canGoNext());
+        assertEquals(backup, previous.detail().day().total());
+        assertEquals(TODAY, current.date());
+        assertFalse(current.canGoNext());
+        assertEquals(CURRENT, current.detail().day().total());
+        assertEquals(week, fixture.home.uiState.value().week());
+        assertNull(fixture.home.uiState.value().detail());
+    }
+
+    @Test
+    public void givenPendingDailyReads_whenBrowsingQuicklyThenLeaving_thenOnlyTheActiveDateCanPublish() {
+        // Given
+        var worker = new ArrayDeque<Runnable>();
+        var main = new ArrayDeque<Runnable>();
+        var fixture = new Fixture(new History(), withoutPermission(), worker::add, main::add);
+        drain(worker);
+        drain(main);
+        fixture.home.selectDay(TODAY);
+
+        // When
+        fixture.home.previousDay();
+        var pending = fixture.home.uiState.value().detail();
+        worker.remove().run();
+        main.remove().run();
+        var afterOldRead = fixture.home.uiState.value().detail();
+        fixture.home.selectDay(null);
+        drain(worker);
+        drain(main);
+
+        // Then
+        assertEquals(TODAY.minusDays(1), pending.date());
+        assertNull(pending.detail());
+        assertEquals(pending, afterOldRead);
+        assertNull(fixture.home.uiState.value().detail());
     }
 
     private static void drain(ArrayDeque<Runnable> queue) {

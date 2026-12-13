@@ -3,6 +3,7 @@ package dev.sjaramillo.nemi.ui;
 import dev.sjaramillo.nemi.data.HourlySteps;
 import java.math.BigInteger;
 import java.text.NumberFormat;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -49,3 +50,5 @@ record DayDetail(WeekDay day, List<HourlySteps> hours) {
         return rows;
     }
 }
+
+record DayDetailUiState(LocalDate date, DayDetail detail, boolean canGoNext) {}

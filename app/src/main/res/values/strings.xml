@@ -77,7 +77,14 @@
     <string name="no_recorded_steps">No recorded steps</string>
     <string name="day_hint">Tap a day to see step details.</string>
     <string name="show_day_details">Show day details</string>
-    <string name="day_details">Day details</string>
+    <string name="daily_steps">Daily Steps</string>
+    <string name="previous_day">Previous day</string>
+    <string name="next_day">Next day</string>
+    <string name="loading_daily_steps">Loading daily steps…</string>
+    <string name="hourly_steps">Hourly steps</string>
+    <string name="hour_of_day">Hour</string>
+    <string name="hourly_steps_column">Steps</string>
+    <string name="no_hourly_detail">— No hourly detail</string>
     <string name="overlapping_hours_skipped">Overlapping backup intervals skipped: %1$d.</string>
     <string name="hour_missing">%1$s, no hourly detail</string>
     <string name="hour_interval">%1$s to %2$s, %3$s steps</string>

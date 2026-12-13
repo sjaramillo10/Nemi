@@ -3,12 +3,27 @@ package dev.sjaramillo.nemi.ui;
 import static org.junit.Assert.*;
 import dev.sjaramillo.nemi.data.DailySteps;
 import dev.sjaramillo.nemi.data.HourlySteps;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
 import org.junit.Test;
 
 public class DayDetailTest {
+    @Test
+    public void givenUsAndUkLocales_whenFormattingTheDateSelector_thenDateOrderIsLocalAndWeekdayIsOmitted() {
+        // Given
+        var date = LocalDate.of(2026, 12, 13);
+
+        // When
+        var us = DailyStepsScreen.dateLabel(date, Locale.US);
+        var uk = DailyStepsScreen.dateLabel(date, Locale.UK);
+
+        // Then
+        assertEquals("December 13, 2026", us);
+        assertEquals("13 December 2026", uk);
+    }
+
     @Test
     public void givenPartialAndCompleteDays_whenOpeningDetails_thenKeepsIndependentDailyTotal() {
         // Given
