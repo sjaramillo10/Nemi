@@ -7,6 +7,24 @@ import org.junit.Test;
 
 public final class SettingsTransitionTest {
     @Test
+    public void givenFullyOpenSettings_whenBackProgresses_thenPanelShrinksToEightyPercent() {
+        // Given
+        var transition = new SettingsTransition(true);
+        float openScale = transition.frame().panelScale();
+
+        // When
+        transition.startBack(1);
+        transition.progressBack(0.5f);
+        float halfwayScale = transition.frame().panelScale();
+        transition.progressBack(1f);
+
+        // Then
+        assertEquals(1f, openScale, 0f);
+        assertEquals(0.9f, halfwayScale, 0.0001f);
+        assertEquals(0.8f, transition.frame().panelScale(), 0.0001f);
+    }
+
+    @Test
     public void givenLeftEdgeSwipe_whenCommitted_thenFadesFromTheCurrentPreview() {
         // Given
         var transition = new SettingsTransition(true);

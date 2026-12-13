@@ -1,11 +1,21 @@
 package dev.sjaramillo.nemi.ui;
 
+/** Echoes Android's predictive Back motion for Settings layered over Home in one activity. */
 final class SettingsTransition {
+    // Use the stronger system Back-to-Home shrink so Home is distinct around the preview.
+    private static final float MIN_PANEL_SCALE = 0.8f;
+    private static final float PREVIEW_OFFSET = 0.035f;
+    private static final float COMMIT_OFFSET = 0.085f;
+
     enum Phase { HOME, OPENING, SETTINGS, SWIPING, CANCELLING, CLOSING }
 
     // Offset is measured in signed screen widths, and preview controls the depth of both surfaces.
     record Frame(float offset, float preview, float opacity) {
         static final Frame REST = new Frame(0f, 0f, 1f);
+
+        float panelScale() {
+            return 1f - (1f - MIN_PANEL_SCALE) * preview;
+        }
 
         Frame toward(Frame target, float progress) {
             return new Frame(offset + (target.offset - offset) * progress,
@@ -18,9 +28,6 @@ final class SettingsTransition {
                     Math.max(Math.abs(preview - target.preview), Math.abs(opacity - target.opacity)));
         }
     }
-
-    private static final float PREVIEW_OFFSET = 0.035f;
-    private static final float COMMIT_OFFSET = 0.085f;
 
     private Phase phase;
     private Frame frame = Frame.REST;
@@ -41,6 +48,7 @@ final class SettingsTransition {
     }
 
     boolean saveSettings() {
+        // A committed Back should restore Home even if recreation interrupts the fade.
         return coversHome() && phase != Phase.CLOSING;
     }
 
@@ -66,6 +74,7 @@ final class SettingsTransition {
             return false;
         }
         phase = Phase.SWIPING;
+        // A swipe can catch Settings mid-entry or while a cancelled swipe is settling.
         swipeStart = frame;
         swipeDirection = direction;
         return true;

@@ -313,7 +313,7 @@ final class NemiRoute {
         homeScrim.setAlpha(Math.round(38f * depth));
         if (settingsScreen != null) {
             var panel = settingsScreen.root();
-            float scale = 1f - 0.1f * frame.preview();
+            float scale = frame.panelScale();
             panel.setTranslationX(frame.offset() * layers.getWidth());
             panel.setScaleX(scale);
             panel.setScaleY(scale);
@@ -426,6 +426,7 @@ final class NemiRoute {
             homeScreen.bind(homeState, todayProgress.displayed());
         }
         if (covered) {
+            // Clearing a CSV result can rerender the route while Settings is still fading out.
             if (navigation.phase() != SettingsTransition.Phase.CLOSING) {
                 renderSettings(settingsState, colors, themeChanged);
             }
