@@ -10,20 +10,34 @@ import java.util.List;
 
 record WeeklySteps(List<WeekDay> days, WeekRange range) {
     boolean isEmpty() {
-        return days.stream().noneMatch(day -> day.total() != null);
+        for (var day : days) {
+            if (day.total() != null) return false;
+        }
+        return true;
     }
 
     long total() {
-        return days.stream().mapToLong(WeekDay::steps).sum();
+        long sum = 0;
+        for (var day : days) {
+            sum += day.steps();
+        }
+        return sum;
     }
 
     long average() {
-        long count = days.stream().filter(day -> !day.date().isAfter(range.through())).count();
+        int count = 0;
+        for (var day : days) {
+            if (!day.date().isAfter(range.through())) count++;
+        }
         return total() / Math.max(count, 1);
     }
 
     long scaleMaximum(int goal) {
-        return Math.max(goal, days.stream().mapToLong(WeekDay::steps).max().orElse(0));
+        long maximum = days.isEmpty() ? Math.max(goal, 0) : goal;
+        for (var day : days) {
+            maximum = Math.max(maximum, day.steps());
+        }
+        return maximum;
     }
 }
 
