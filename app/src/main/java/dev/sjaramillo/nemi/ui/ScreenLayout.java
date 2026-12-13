@@ -14,6 +14,7 @@ import android.graphics.Shader;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
@@ -90,6 +91,14 @@ final class ScreenLayout {
         if (position > 0) {
             scroll.post(() -> scroll.scrollTo(0, position));
         }
+    }
+
+    void stopInteraction() {
+        // The exiting screen stays drawable without accepting input or changing its appearance.
+        root.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        root.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        root.clearFocus();
+        root.cancelPendingInputEvents();
     }
 
     static int scrollDeltaForPinnedHeader(int targetTop, int targetBottom, int viewportTop,

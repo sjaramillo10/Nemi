@@ -50,7 +50,7 @@ public final class TodayGoalCelebrationTest {
         // Given
         var celebration = new TodayGoalCelebration(preferences(), () -> TODAY);
         var state = state(TODAY, 10_100);
-        var navigation = new SettingsTransition(true);
+        var navigation = new ScreenTransition(true);
 
         // When
         navigation.startBack(1);

@@ -2,14 +2,14 @@ package dev.sjaramillo.nemi.ui;
 
 import static org.junit.Assert.*;
 
-import dev.sjaramillo.nemi.ui.SettingsTransition.Frame;
+import dev.sjaramillo.nemi.ui.ScreenTransition.Frame;
 import org.junit.Test;
 
-public final class SettingsTransitionTest {
+public final class ScreenTransitionTest {
     @Test
-    public void givenFullyOpenSettings_whenBackProgresses_thenPanelShrinksToEightyPercent() {
+    public void givenFullyOpenScreen_whenBackProgresses_thenPanelShrinksToEightyPercent() {
         // Given
-        var transition = new SettingsTransition(true);
+        var transition = new ScreenTransition(true);
         float openScale = transition.frame().panelScale();
 
         // When
@@ -27,7 +27,7 @@ public final class SettingsTransitionTest {
     @Test
     public void givenLeftEdgeSwipe_whenCommitted_thenFadesFromTheCurrentPreview() {
         // Given
-        var transition = new SettingsTransition(true);
+        var transition = new ScreenTransition(true);
         transition.startBack(1);
         transition.progressBack(0.4f);
         var preview = transition.frame();
@@ -44,16 +44,16 @@ public final class SettingsTransitionTest {
         var halfway = preview.toward(transition.destination(), 0.5f);
         assertEquals(0.7f, halfway.preview(), 0.0001f);
         assertEquals(0.5f, halfway.opacity(), 0f);
-        assertFalse(transition.saveSettings());
+        assertFalse(transition.saveOpenScreen());
         assertTrue(transition.coversHome());
         transition.finish();
         assertFalse(transition.coversHome());
     }
 
     @Test
-    public void givenRightEdgeSwipe_whenCancelled_thenSettlesWithSettingsStillOpen() {
+    public void givenRightEdgeSwipe_whenCancelled_thenSettlesWithTheScreenStillOpen() {
         // Given
-        var transition = new SettingsTransition(true);
+        var transition = new ScreenTransition(true);
         transition.startBack(-1);
         transition.progressBack(0.65f);
 
@@ -64,16 +64,37 @@ public final class SettingsTransitionTest {
         assertEquals(-0.02275f, transition.frame().offset(), 0.0001f);
         assertEquals(0.65f, transition.frame().preview(), 0f);
         assertEquals(Frame.REST, transition.destination());
-        assertTrue(transition.saveSettings());
+        assertTrue(transition.saveOpenScreen());
         transition.finish();
-        assertEquals(SettingsTransition.Phase.SETTINGS, transition.phase());
+        assertEquals(ScreenTransition.Phase.OPEN, transition.phase());
         assertEquals(Frame.REST, transition.frame());
+    }
+
+    @Test
+    public void givenAScreenHasClosed_whenAnotherOpensAndBackHasNoGesture_thenItUsesTheMatchingSlide() {
+        // Given
+        var transition = new ScreenTransition(true);
+        transition.startBack(1);
+        transition.progressBack(0.7f);
+        transition.close(1);
+        transition.finish();
+
+        // When
+        transition.open(-1);
+        var entry = transition.frame();
+        transition.finish();
+        transition.close(-1);
+
+        // Then
+        assertEquals(new Frame(-1f, 0f, 1f), entry);
+        assertEquals(entry, transition.destination());
+        assertFalse(transition.saveOpenScreen());
     }
 
     @Test
     public void givenRightEdgeSwipe_whenCommitted_thenUsesRightEdgeDirection() {
         // Given
-        var transition = new SettingsTransition(true);
+        var transition = new ScreenTransition(true);
         transition.startBack(-1);
         transition.progressBack(0.4f);
 
@@ -88,7 +109,7 @@ public final class SettingsTransitionTest {
     @Test
     public void givenCommittedExit_whenBackRepeats_thenContinuesTheFirstExit() {
         // Given
-        var transition = new SettingsTransition(true);
+        var transition = new ScreenTransition(true);
         transition.close(1);
         var exit = new Frame(0.25f, 0f, 1f);
         transition.moveTo(exit);
@@ -110,7 +131,7 @@ public final class SettingsTransitionTest {
     @Test
     public void givenUnfinishedEntry_whenBackStarts_thenContinuesFromTheEntryPosition() {
         // Given
-        var transition = new SettingsTransition(false);
+        var transition = new ScreenTransition(false);
         transition.open(1);
         var entry = new Frame(0.25f, 0f, 1f);
         transition.moveTo(entry);
@@ -129,7 +150,7 @@ public final class SettingsTransitionTest {
     @Test
     public void givenCancellationIsSettling_whenSwipeRestarts_thenContinuesFromTheCurrentScale() {
         // Given
-        var transition = new SettingsTransition(true);
+        var transition = new ScreenTransition(true);
         transition.startBack(1);
         transition.progressBack(0.8f);
         transition.cancelBack();
@@ -150,7 +171,7 @@ public final class SettingsTransitionTest {
     @Test
     public void givenMotionSkipped_whenTransitionsFinishImmediately_thenDestinationsAreStable() {
         // Given
-        var transition = new SettingsTransition(false);
+        var transition = new ScreenTransition(false);
 
         // When
         transition.open(1);
@@ -160,8 +181,8 @@ public final class SettingsTransitionTest {
         transition.finish();
 
         // Then
-        assertEquals(SettingsTransition.Phase.SETTINGS, opened);
-        assertEquals(SettingsTransition.Phase.HOME, transition.phase());
+        assertEquals(ScreenTransition.Phase.OPEN, opened);
+        assertEquals(ScreenTransition.Phase.HOME, transition.phase());
         assertEquals(Frame.REST, transition.frame());
     }
 }

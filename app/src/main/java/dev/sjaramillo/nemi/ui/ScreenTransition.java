@@ -1,13 +1,13 @@
 package dev.sjaramillo.nemi.ui;
 
-/** Echoes Android's predictive Back motion for Settings layered over Home in one activity. */
-final class SettingsTransition {
+/** Echoes Android's predictive Back motion for a screen layered over Home in one activity. */
+final class ScreenTransition {
     // Use the stronger system Back-to-Home shrink so Home is distinct around the preview.
     private static final float MIN_PANEL_SCALE = 0.8f;
     private static final float PREVIEW_OFFSET = 0.035f;
     private static final float COMMIT_OFFSET = 0.085f;
 
-    enum Phase { HOME, OPENING, SETTINGS, SWIPING, CANCELLING, CLOSING }
+    enum Phase { HOME, OPENING, OPEN, SWIPING, CANCELLING, CLOSING }
 
     // Offset is measured in signed screen widths, and preview controls the depth of both surfaces.
     record Frame(float offset, float preview, float opacity) {
@@ -35,8 +35,8 @@ final class SettingsTransition {
     private int swipeDirection;
     private boolean gestureCommit;
 
-    SettingsTransition(boolean settingsOpen) {
-        phase = settingsOpen ? Phase.SETTINGS : Phase.HOME;
+    ScreenTransition(boolean screenOpen) {
+        phase = screenOpen ? Phase.OPEN : Phase.HOME;
     }
 
     Phase phase() {
@@ -47,16 +47,16 @@ final class SettingsTransition {
         return phase != Phase.HOME;
     }
 
-    boolean saveSettings() {
+    boolean saveOpenScreen() {
         // A committed Back should restore Home even if recreation interrupts the fade.
         return coversHome() && phase != Phase.CLOSING;
     }
 
     boolean canRebuild() {
-        return phase == Phase.HOME || phase == Phase.SETTINGS;
+        return phase == Phase.HOME || phase == Phase.OPEN;
     }
 
-    boolean blocksSettingsTouch() {
+    boolean blocksScreenTouch() {
         return phase == Phase.SWIPING || phase == Phase.CANCELLING || phase == Phase.CLOSING;
     }
 
@@ -74,7 +74,7 @@ final class SettingsTransition {
             return false;
         }
         phase = Phase.SWIPING;
-        // A swipe can catch Settings mid-entry or while a cancelled swipe is settling.
+        // A swipe can catch the screen mid-entry or while a cancelled swipe is settling.
         swipeStart = frame;
         swipeDirection = direction;
         return true;
@@ -124,6 +124,6 @@ final class SettingsTransition {
 
     void finish() {
         frame = Frame.REST;
-        phase = saveSettings() ? Phase.SETTINGS : Phase.HOME;
+        phase = saveOpenScreen() ? Phase.OPEN : Phase.HOME;
     }
 }

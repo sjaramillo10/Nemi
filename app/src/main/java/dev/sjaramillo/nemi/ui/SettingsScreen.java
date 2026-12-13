@@ -15,7 +15,6 @@ import android.text.method.LinkMovementMethod;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
@@ -187,12 +186,8 @@ final class SettingsScreen {
     }
 
     void stopInteraction() {
-        // The exiting panel stays drawable, so retire input without changing the buttons' appearance.
         acceptingActions = false;
-        screen.root.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        screen.root.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
-        screen.root.clearFocus();
-        screen.root.cancelPendingInputEvents();
+        screen.stopInteraction();
     }
 
     private void runAction(Runnable action) {
