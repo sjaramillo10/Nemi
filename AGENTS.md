@@ -46,6 +46,9 @@ use.
 
 - Name types for the responsibility they own. Use provider names for
   provider-specific contracts and domain names for provider-independent ones.
+- Add comments where the reasoning is not immediately clear from the code.
+  Explain why a decision or constraint exists. Let readable code describe
+  what it does.
 - Add deterministic tests under `app/src/test` for behavior changes. Name new
   and updated tests `givenCondition_whenAction_thenExpectedOutcome`
   and use `// Given`, `// When`, and `// Then` blocks.
@@ -65,12 +68,15 @@ Run these commands from the repository root:
 
 ## Device testing
 
+- Use the standard debug build (`dev.sjaramillo.nemi.debug`) for device
+  testing. Update it in place and leave the latest build installed. Its
+  separate application ID lets it coexist with the release app and keeps
+  their app data separate.
 - Deploy with the Android CLI. Identify the Owner with `adb shell pm list users`
   and explicitly scope installation to that user. For example, use
   `--install-options='--user 0'` after confirming Owner is user 0.
 - Install into another profile only when explicitly requested. Compare app
-  installation status across profiles before and after deployment, and leave
-  the debug app installed for the intended user.
+  installation status across profiles before and after deployment.
 - Use synthetic step data for shared captures. If a before screenshot requires
   an older build and an existing install contains personal data, use an
   isolated baseline build with a temporary application ID.
