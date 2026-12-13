@@ -3,38 +3,47 @@ package dev.sjaramillo.nemi.ui;
 import dev.sjaramillo.nemi.data.HourlySteps;
 import java.math.BigInteger;
 import java.text.NumberFormat;
-import java.time.format.DateTimeFormatter;
-import java.time.format.FormatStyle;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 record DayDetail(WeekDay day, List<HourlySteps> hours) {
-    String message(Locale locale) {
-        var text = new StringBuilder(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)
-                .withLocale(locale).format(day.date())).append("\n\n");
-        var numbers = NumberFormat.getIntegerInstance(locale);
-        if (day.total() == null && hours.isEmpty()) {
-            return text.append("No step data is available for this day.").toString();
-        }
+    String total(Locale locale) {
         if (day.total() == null) {
-            text.append("The daily total is unavailable.");
-        } else {
-            text.append(numbers.format(day.steps())).append(" steps");
+            return hours.isEmpty() ? "No step data is available for this day." : "The daily total is unavailable.";
         }
+        return NumberFormat.getIntegerInstance(locale).format(day.steps()) + " steps";
+    }
+
+    String coverage(Locale locale) {
         if (hours.isEmpty()) {
-            return text.append("\n\nNo hourly breakdown is available for this day.").toString();
+            return day.total() == null ? "" : "No hourly breakdown is available for this day.";
         }
         var sum = hours.stream().map(hour -> BigInteger.valueOf(hour.steps()))
                 .reduce(BigInteger.ZERO, BigInteger::add);
-        if (day.total() != null && !sum.equals(BigInteger.valueOf(day.steps()))) {
-            text.append("\n\n").append(numbers.format(sum)).append(" steps have hourly detail. ")
-                    .append("The daily total is saved separately, and some hourly detail may be missing.");
+        if (day.total() == null || sum.equals(BigInteger.valueOf(day.steps()))) return "";
+        return NumberFormat.getIntegerInstance(locale).format(sum) + " steps have hourly detail. "
+                + "The daily total is saved separately, and some hourly detail may be missing.";
+    }
+
+    record Row(int hour, HourlySteps interval) {}
+
+    List<Row> rows() {
+        // Preserve instant order, including repeated hours on an offset change.
+        var rows = new ArrayList<Row>();
+        boolean[] recorded = new boolean[24];
+        for (var interval : hours) recorded[interval.start().getHour()] = true;
+        int next = 0;
+        for (var interval : hours) {
+            int hour = interval.start().getHour();
+            while (next < hour) {
+                if (!recorded[next]) rows.add(new Row(next, null));
+                next++;
+            }
+            rows.add(new Row(hour, interval));
+            next = Math.max(next, hour + 1);
         }
-        var clock = DateTimeFormatter.ofPattern("HH:mm XXX", locale);
-        for (var hour : hours) {
-            text.append("\n\n").append(clock.format(hour.start())).append(" – ")
-                    .append(clock.format(hour.end())).append("   ").append(numbers.format(hour.steps())).append(" steps");
-        }
-        return text.toString();
+        while (next < 24) rows.add(new Row(next++, null));
+        return rows;
     }
 }

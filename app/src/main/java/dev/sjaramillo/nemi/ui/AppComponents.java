@@ -144,25 +144,32 @@ final class AppComponents {
         return view;
     }
 
-    static Dialog showDialog(Context context, Palette colors, int title, String message,
+    static Dialog showDialog(Context context, Palette colors, String title, View body,
             Runnable onDismiss) {
         var dialog = new Dialog(context);
         var content = column(context);
         content.setBackground(rounded(context, colors.surface(), 20));
         pad(content, 20);
-        var heading = label(context, context.getString(title), colors.text(), 24, 600, false);
+        var heading = label(context, title, colors.text(), 20, 600, false);
         heading.setAccessibilityHeading(true);
         item(content, heading);
-        item(content, label(context, message, colors.text()), 8);
-        item(content, action(context, context.getString(R.string.close), colors, dialog::dismiss), 8);
         var scroll = new ScrollView(context);
-        scroll.addView(content);
-        dialog.setContentView(scroll);
+        scroll.addView(body);
+        var scrollParams = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1);
+        scrollParams.topMargin = dp(context, 8);
+        content.addView(scroll, scrollParams);
+        item(content, action(context, context.getString(R.string.close), colors, dialog::dismiss), 8);
+        dialog.setContentView(content);
         dialog.setOnDismissListener(ignored -> onDismiss.run());
         if (dialog.getWindow() != null) {
             dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         }
         dialog.show();
+        var window = dialog.getWindow();
+        if (window != null) {
+            int available = context.getResources().getDisplayMetrics().widthPixels - dp(context, 32);
+            window.setLayout(Math.min(available, dp(context, 440)), WRAP_CONTENT);
+        }
         return dialog;
     }
 }

@@ -19,13 +19,13 @@ public class DayDetailTest {
         var complete = new WeekDay(date, new DailySteps(date.toEpochDay(), 1200, true));
 
         // When
-        var partial = new DayDetail(day, List.of(hour)).message(Locale.US);
-        var full = new DayDetail(complete, List.of(hour)).message(Locale.US);
+        var partial = new DayDetail(day, List.of(hour));
+        var full = new DayDetail(complete, List.of(hour));
 
         // Then
-        assertTrue(partial.contains("3,200 steps"));
-        assertTrue(partial.contains("1,200 steps have hourly detail. The daily total is saved separately, and some hourly detail may be missing."));
-        assertFalse(full.contains("missing"));
+        assertEquals("3,200 steps", partial.total(Locale.US));
+        assertTrue(partial.coverage(Locale.US).contains("1,200 steps have hourly detail. The daily total is saved separately, and some hourly detail may be missing."));
+        assertFalse(full.coverage(Locale.US).contains("missing"));
     }
 
     @Test
@@ -37,14 +37,34 @@ public class DayDetailTest {
         var hour = new HourlySteps(start, start.plusHours(1), 0, true);
 
         // When
-        var missing = new DayDetail(empty, List.of()).message(Locale.US);
-        var daily = new DayDetail(zero, List.of()).message(Locale.US);
-        var hourly = new DayDetail(empty, List.of(hour)).message(Locale.US);
+        var missing = new DayDetail(empty, List.of());
+        var daily = new DayDetail(zero, List.of());
+        var hourly = new DayDetail(empty, List.of(hour));
 
         // Then
-        assertTrue(missing.contains("No step data is available for this day."));
-        assertTrue(daily.contains("0 steps\n\nNo hourly breakdown is available for this day."));
-        assertTrue(hourly.contains("The daily total is unavailable."));
-        assertTrue(hourly.contains("0 steps"));
+        assertEquals("No step data is available for this day.", missing.total(Locale.US));
+        assertEquals("0 steps", daily.total(Locale.US));
+        assertEquals("No hourly breakdown is available for this day.", daily.coverage(Locale.US));
+        assertEquals("The daily total is unavailable.", hourly.total(Locale.US));
+        assertEquals(24, hourly.rows().size());
+        assertNull(hourly.rows().get(0).interval());
+        assertEquals(0, hourly.rows().get(1).interval().steps());
+    }
+    @Test
+    public void givenRepeatedHour_whenBuildingChart_thenKeepsBothOffsetsInInstantOrder() {
+        // Given
+        var first = OffsetDateTime.parse("2026-11-01T01:00:00-07:00");
+        var second = OffsetDateTime.parse("2026-11-01T01:00:00-08:00");
+        var intervals = List.of(new HourlySteps(first, second, 700, true),
+                new HourlySteps(second, second.plusHours(1), 500, true));
+
+        // When
+        var rows = new DayDetail(new WeekDay(first.toLocalDate(), null), intervals).rows();
+
+        // Then
+        assertEquals(25, rows.size());
+        assertEquals(intervals.get(0), rows.get(1).interval());
+        assertEquals(intervals.get(1), rows.get(2).interval());
+        assertEquals(2, rows.get(3).hour());
     }
 }
