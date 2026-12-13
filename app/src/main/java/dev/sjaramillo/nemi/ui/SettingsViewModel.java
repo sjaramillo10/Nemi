@@ -63,9 +63,11 @@ public final class SettingsViewModel {
                 return StepsCsv.decode(new String(input.readAllBytes(), StandardCharsets.UTF_8));
             }
         }, decoded -> {
-            steps.importHistory(decoded.dailySteps(), decoded.hours());
-            return context.getString(R.string.entries_imported, decoded.dailySteps().size(),
-                    decoded.hours().size(), decoded.ignoredRows());
+            int restoredHours = steps.importHistory(decoded.dailySteps(), decoded.hours());
+            int conflicts = decoded.hours().size() - restoredHours;
+            String result = context.getString(R.string.entries_imported, decoded.dailySteps().size(),
+                    restoredHours, decoded.ignoredRows() + conflicts);
+            return conflicts == 0 ? result : result + " " + context.getString(R.string.overlapping_hours_skipped, conflicts);
         }));
     }
 

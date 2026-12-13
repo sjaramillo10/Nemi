@@ -151,6 +151,60 @@ public class DailyStepsResolutionTest {
         assertEquals(resolved.get(4), refreshed.get(2));
     }
 
+    @Test
+    public void givenShiftedRefreshMidnight_whenReplacingWithEmptyWindow_thenRetiresOnlyOverlappingLiveBuckets() throws Exception {
+        // Given
+        var dhaka = java.time.OffsetDateTime.parse("2026-11-11T00:00+06:00");
+        var kolkata = java.time.OffsetDateTime.parse("2026-11-11T00:00+05:30");
+        var before = new HourlySteps(dhaka.minusHours(1), dhaka, 20, false);
+        var across = new HourlySteps(dhaka, dhaka.plusHours(1), 30, false);
+        var after = new HourlySteps(kolkata.plusDays(30), kolkata.plusDays(30).plusHours(1), 40, false);
+        String seed = StepQueries.CREATE_HOURLY_STEPS + ";" + insert(before, "HEALTH_CONNECT")
+                + insert(across, "HEALTH_CONNECT") + insert(across, "BACKUP") + insert(after, "HEALTH_CONNECT");
+        String delete = "DELETE FROM hourly_steps WHERE " + StepQueries.LIVE_HOURS_IN_WINDOW
+                .replaceFirst("\\?", Long.toString(kolkata.toEpochSecond()))
+                .replace("?", Long.toString(kolkata.plusDays(30).toEpochSecond())) + ";";
+
+        // When
+        var rows = execute(seed + delete + "SELECT steps,source FROM hourly_steps ORDER BY steps");
+
+        var replacement = new HourlySteps(kolkata, kolkata.plusHours(1), 0, false);
+        var resolved = execute(seed + delete + insert(replacement, "HEALTH_CONNECT")
+                + StepQueries.RESOLVED_HOURS.replace(":firstDay", "1").replace(":lastDay", "30000"));
+
+        // Then
+        assertEquals(3, resolved.size());
+        assertEquals(List.of("20|HEALTH_CONNECT", "30|BACKUP", "40|HEALTH_CONNECT"), rows);
+    }
+
+    @Test
+    public void givenConflictingBackups_whenRestoringInFileOrder_thenKeepsFirstGridAndLastExactDuplicate() throws Exception {
+        // Given
+        var file = """
+                hour,2026-11-02T00:30Z,2026-11-02T01:30Z,100
+                hour,2026-11-01T23:45Z,2026-11-02T00:45Z,200
+                hour,2026-11-02T01:30Z,2026-11-02T02:30Z,0
+                hour,2026-11-01T23:30-01:00,2026-11-02T00:30-01:00,500
+                """;
+        var restore = new StringBuilder();
+        for (var hour : StepsCsv.decode(file).hours()) {
+            restore.append(StepQueries.IMPORT_HOUR.replace("?1", Long.toString(hour.day()))
+                    .replace("?2", Long.toString(hour.start().toEpochSecond())).replace("?3", "0")
+                    .replace("?4", Long.toString(hour.end().toEpochSecond())).replace("?5", "0")
+                    .replace("?6", Integer.toString(hour.start().getOffset().getTotalSeconds()))
+                    .replace("?7", Integer.toString(hour.end().getOffset().getTotalSeconds()))
+                    .replace("?8", Long.toString(hour.steps())).replace("?9", "'BACKUP'"))
+                    .append(";SELECT changes();");
+        }
+
+        // When
+        var rows = execute(StepQueries.CREATE_HOURLY_STEPS + ";" + restore + restore
+                + "SELECT steps,start_offset FROM hourly_steps ORDER BY start_sec;");
+
+        // Then
+        assertEquals(List.of("1", "0", "1", "1", "0", "1", "500|-3600", "0|0"), rows);
+    }
+
     private static java.time.OffsetDateTime endpoint(String[] fields, int instant, int offset) {
         return java.time.Instant.ofEpochSecond(Long.parseLong(fields[instant]), Long.parseLong(fields[instant + 1]))
                 .atOffset(java.time.ZoneOffset.ofTotalSeconds(Integer.parseInt(fields[offset])));

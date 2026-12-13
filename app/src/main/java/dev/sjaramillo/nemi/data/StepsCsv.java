@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.time.format.DateTimeParseException;
 import java.util.Comparator;
@@ -47,7 +47,7 @@ public final class StepsCsv {
         var entries = new TreeMap<Long, DailySteps>();
         int ignored = 0;
         record Interval(Instant start, Instant end) {}
-        var hours = new HashMap<Interval, HourlySteps>();
+        var hours = new LinkedHashMap<Interval, HourlySteps>();
         boolean firstRow = true;
         for (String line : csv.split("\\r\\n|\\r|\\n", -1)) {
             if (trim(line).isEmpty()) {
@@ -89,8 +89,7 @@ public final class StepsCsv {
             }
             ignored++;
         }
-        return new Import(List.copyOf(entries.values()), hours.values().stream()
-                .sorted(Comparator.comparing(hour -> hour.start().toInstant())).toList(), ignored);
+        return new Import(List.copyOf(entries.values()), List.copyOf(hours.values()), ignored);
     }
 
     private static String trim(String value) {

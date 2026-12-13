@@ -10,7 +10,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.concurrent.Executor;
-import java.util.function.Consumer;
+import java.util.function.ToIntFunction;
 
 public final class StepsRepository {
     private final NemiDatabase database;
@@ -84,10 +84,13 @@ public final class StepsRepository {
                 .atOffset(ZoneOffset.ofTotalSeconds(rows.getInt(offset)));
     }
 
-    public void importHistory(List<DailySteps> days, List<HourlySteps> hours) {
-        write(connection -> {
+    public int importHistory(List<DailySteps> days, List<HourlySteps> hours) {
+        return write(commit -> {
+            commit.run();
+            return true;
+        }, connection -> {
             insertAll(connection, days.stream().map(day -> new Entry(day.day(), day.steps())).toList(), "BACKUP");
-            insertHours(connection, hours, "BACKUP");
+            return insertHours(connection, hours, "BACKUP");
         });
     }
 
@@ -97,21 +100,20 @@ public final class StepsRepository {
             connection.delete("daily_steps", "source = ? AND day BETWEEN ? AND ?",
                     new String[] {"HEALTH_CONNECT", Long.toString(window.start().toEpochDay()),
                             Long.toString(window.end().toEpochDay())});
-            connection.delete("hourly_steps", "source = ? AND start_sec >= ? AND start_sec < ?",
-                    new String[] {"HEALTH_CONNECT", Long.toString(window.start().atStartOfDay(window.zone()).toEpochSecond()),
+            connection.delete("hourly_steps", StepQueries.LIVE_HOURS_IN_WINDOW,
+                    new String[] {Long.toString(window.start().atStartOfDay(window.zone()).toEpochSecond()),
                             Long.toString(window.end().plusDays(1).atStartOfDay(window.zone()).toEpochSecond())});
             var entries = window.totals().entrySet().stream()
                     .map(total -> new Entry(total.getKey().toEpochDay(), total.getValue())).toList();
             insertAll(connection, entries, "HEALTH_CONNECT");
-            insertHours(connection, window.hours(), "HEALTH_CONNECT");
+            return insertHours(connection, window.hours(), "HEALTH_CONNECT");
         });
     }
 
-    private static void insertHours(SQLiteDatabase connection, List<HourlySteps> hours, String source) {
-        try (var statement = connection.compileStatement("""
-                INSERT OR REPLACE INTO hourly_steps
-                (day,start_sec,start_nano,end_sec,end_nano,start_offset,end_offset,steps,source)
-                VALUES (?,?,?,?,?,?,?,?,?)""")) {
+    private static int insertHours(SQLiteDatabase connection, List<HourlySteps> hours, String source) {
+        String sql = source.equals("BACKUP") ? StepQueries.IMPORT_HOUR : StepQueries.INSERT_HOUR;
+        int inserted = 0;
+        try (var statement = connection.compileStatement(sql)) {
             for (HourlySteps hour : hours) {
                 statement.bindLong(1, hour.day());
                 statement.bindLong(2, hour.start().toEpochSecond());
@@ -122,9 +124,10 @@ public final class StepsRepository {
                 statement.bindLong(7, hour.end().getOffset().getTotalSeconds());
                 statement.bindLong(8, hour.steps());
                 statement.bindString(9, source);
-                statement.executeInsert();
+                inserted += statement.executeUpdateDelete();
             }
         }
+        return inserted;
     }
 
     private static DailySteps day(Cursor rows, int column) {
@@ -137,26 +140,21 @@ public final class StepsRepository {
                 new String[] {Long.toString(firstDay), Long.toString(lastDay)});
     }
 
-    private void write(Consumer<SQLiteDatabase> operation) {
-        write(commit -> {
-            commit.run();
-            return true;
-        }, operation);
-    }
-
-    private void write(HealthConnectSyncCoordinator.CommitGate gate, Consumer<SQLiteDatabase> operation) {
+    private int write(HealthConnectSyncCoordinator.CommitGate gate, ToIntFunction<SQLiteDatabase> operation) {
         var connection = database.getWritableDatabase();
         connection.beginTransactionNonExclusive();
+        int inserted;
         try {
-            operation.accept(connection);
+            inserted = operation.applyAsInt(connection);
             if (!gate.commit(() -> {
                 connection.setTransactionSuccessful();
                 connection.endTransaction();
-            })) return;
+            })) return 0;
         } finally {
             if (connection.inTransaction()) connection.endTransaction();
         }
         main.execute(() -> revision.set(revision.value() + 1));
+        return inserted;
     }
 
     private static void insertAll(SQLiteDatabase connection, List<Entry> entries, String source) {
