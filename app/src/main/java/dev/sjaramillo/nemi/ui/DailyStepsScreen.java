@@ -21,13 +21,15 @@ final class DailyStepsScreen {
     private final TextView date;
     private final Button next;
     private final LinearLayout details;
+    private final ScrollRestoration scrollRestoration;
     final ScreenLayout layout;
     private DayDetailUiState previous;
 
-    DailyStepsScreen(Context context, Palette colors, Runnable onBack, Runnable onInfo,
-            Runnable onPrevious, Runnable onNext) {
+    DailyStepsScreen(Context context, Palette colors, LocalDate restoredDay, int restoredScroll,
+            Runnable onBack, Runnable onInfo, Runnable onPrevious, Runnable onNext) {
         this.context = context;
         this.colors = colors;
+        scrollRestoration = new ScrollRestoration(restoredDay, restoredScroll);
         locale = context.getResources().getConfiguration().getLocales().get(0);
         layout = new ScreenLayout(context, colors, R.string.daily_steps, R.drawable.ic_back,
                 R.string.back, true, onBack);
@@ -57,13 +59,19 @@ final class DailyStepsScreen {
             layout.scroll.scrollTo(0, 0);
         }
         next.setEnabled(state.canGoNext());
+        boolean restoreAfterLayout = scrollRestoration.onBind(state);
         if (dayChanged || !Objects.equals(previous.detail(), state.detail())) {
-            renderDetails(state.detail());
+            renderDetails(state.detail(), restoreAfterLayout);
         }
         previous = state;
     }
 
-    private void renderDetails(DayDetail detail) {
+    int scrollPositionToSave(LocalDate selectedDay) {
+        return previous.date().equals(selectedDay)
+                ? scrollRestoration.positionToSave(layout.scroll.getScrollY()) : 0;
+    }
+
+    private void renderDetails(DayDetail detail, boolean restoreAfterLayout) {
         details.removeAllViews();
         if (detail == null) {
             var loading = label(context, context.getString(R.string.loading_daily_steps), colors.secondary());
@@ -71,10 +79,52 @@ final class DailyStepsScreen {
             item(details, loading);
             return;
         }
-        item(details, HourlyChart.create(context, detail, colors, locale));
+        var chart = HourlyChart.create(context, detail, colors, locale);
+        if (restoreAfterLayout) {
+            chart.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+                @Override public void onLayoutChange(View view, int left, int top, int right, int bottom,
+                        int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                    view.removeOnLayoutChangeListener(this);
+                    // Wait for the enclosing ScrollView to finish laying out the loaded chart.
+                    layout.scroll.post(() -> {
+                        if (view.getParent() == details && view.isAttachedToWindow()) {
+                            layout.scroll.scrollTo(0, scrollRestoration.take());
+                        }
+                    });
+                }
+            });
+        }
+        item(details, chart);
     }
 
     static String dateLabel(LocalDate day, Locale locale) {
         return DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale).format(day);
+    }
+
+    static final class ScrollRestoration {
+        private final LocalDate restoredDay;
+        private int pendingOffset;
+
+        ScrollRestoration(LocalDate restoredDay, int pendingOffset) {
+            this.restoredDay = restoredDay;
+            this.pendingOffset = pendingOffset;
+        }
+
+        boolean onBind(DayDetailUiState state) {
+            if (!restoredDay.equals(state.date())) {
+                pendingOffset = 0;
+            }
+            return pendingOffset > 0 && state.detail() != null;
+        }
+
+        int positionToSave(int currentOffset) {
+            return pendingOffset > 0 ? pendingOffset : currentOffset;
+        }
+
+        int take() {
+            int offset = pendingOffset;
+            pendingOffset = 0;
+            return offset;
+        }
     }
 }

@@ -165,7 +165,9 @@ final class NemiRoute {
             openedFromHealthConnect = saved.getBoolean("openedFromHealthConnect");
             homeScroll = saved.getInt("homeScroll");
             settingsScroll = saved.getInt("settingsScroll");
-            dailyStepsScroll = saved.getInt("dailyStepsScroll");
+            if (activeScreen == Screen.DAILY_STEPS) {
+                dailyStepsScroll = saved.getInt("dailyStepsScroll");
+            }
         } else {
             showPrivacy = opensPrivacyPolicy(activity.getIntent());
         }
@@ -437,8 +439,9 @@ final class NemiRoute {
         if (settingsScreen != null) {
             settingsScroll = settingsScreen.scroll().getScrollY();
         }
-        if (dailyStepsScreen != null) {
-            dailyStepsScroll = dailyStepsScreen.layout.scroll.getScrollY();
+        var detail = home.uiState.value().detail();
+        if (dailyStepsScreen != null && detail != null) {
+            dailyStepsScroll = dailyStepsScreen.scrollPositionToSave(detail.date());
         }
     }
 
@@ -587,7 +590,7 @@ final class NemiRoute {
             if (dailyStepsScreen != null) {
                 layers.removeView(dailyStepsScreen.layout.root);
             }
-            dailyStepsScreen = new DailyStepsScreen(activity, colors, this::closeScreen,
+            dailyStepsScreen = new DailyStepsScreen(activity, colors, detail.date(), dailyStepsScroll, this::closeScreen,
                     () -> runDailyStepsAction(() -> {
                         showStepTotalsInfo = true;
                         render();
@@ -596,7 +599,6 @@ final class NemiRoute {
             dailyStepsScreen.bind(detail);
             var layout = dailyStepsScreen.layout;
             attachScreen(layout.root);
-            layout.restoreScroll(dailyStepsScroll);
             if (!layout.root.isInTouchMode()) {
                 layout.action.requestFocus();
             }
