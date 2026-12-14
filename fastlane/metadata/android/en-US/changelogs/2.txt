@@ -1,0 +1,5 @@
+Tap a day in Weekly Rhythm to see its hourly steps. CSV backups now include available hourly data and use readable dates. Existing backups still restore.
+
+Today’s goal ring animates progress and celebrates reaching your goal. Settings follows Android’s predictive Back gesture and explains which steps Nemi reads from Health Connect.
+
+The F-Droid listing has new screenshots and a clearer description of Nemi’s step tracking.
