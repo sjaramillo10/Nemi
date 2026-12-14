@@ -14,6 +14,9 @@
 
 - Nemi’s F-Droid description makes it easier to find as a step counter and
   explains how step tracking, history, and backups work.
+- New F-Droid screenshots show goal progress, weekly history, and hourly steps
+  in light and dark themes, plus where to connect Health Connect and manage CSV
+  backups.
 - Browse hourly steps across dates in a full-screen view, with a total for the
   hours recorded. Back returns to your place in the weekly chart.
   [#153](https://github.com/sjaramillo10/Nemi/pull/153)
