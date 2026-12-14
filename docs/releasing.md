@@ -18,8 +18,9 @@ of the source branch. Set the version name and code in
   squash-merge it into `develop`, preserving any newer version name and the
   higher version code, then delete the patch branch.
 
-Use the version name as the tag, such as `0.2.0`. Build from a clean checkout
-of the tagged commit.
+Create an annotated local tag named after the version, such as `0.2.0`, on
+the reviewed release commit. Build from a clean checkout of the tag. Push the
+tag after verifying the release artifact.
 
 ## Prepare release notes
 
@@ -37,7 +38,7 @@ same entries as the basis for the release announcement.
 
 ## Build and sign locally
 
-Use the same RSA-3072 signing key for each release. Keep it in a
+Use the same release signing key for each release. Keep it in a
 password-protected PKCS#12 keystore (`.p12`) outside the checkout.
 
 The signing script uses the Android SDK and Build Tools selected by Gradle.
@@ -55,12 +56,13 @@ choose the signed APK destination. The default is `app/build/outputs/apk/release
 The script preserves the unsigned Gradle output, verifies the signature, and
 prints the signer fingerprint and signed file size.
 
-Check the signer SHA-256
-fingerprint against your backed-up release key and inspect the APK for the
-expected version, package `dev.sjaramillo.nemi`, launcher, and Health Connect
-privacy alias. Test Steps
+Check the signer SHA-256 fingerprint against the trusted fingerprint for the
+previous release. Inspect the APK for the expected version, package
+`dev.sjaramillo.nemi`, launcher, and Health Connect privacy alias. Test Steps
 permission, live sync, and CSV export and restore on a physical phone in the
-Owner profile, following [AGENTS.md](../AGENTS.md).
+Owner profile, following [AGENTS.md](../AGENTS.md). If the maintainer wants to
+keep receiving updates through F-Droid, record the device test as pending and
+run it after updating through F-Droid.
 
 ## Publish by distribution channel
 
@@ -74,24 +76,38 @@ release commit includes the new changelog and any listing changes. F-Droid
 reads the descriptions, screenshots, and What’s New text from the release
 source. See the [F-Droid metadata guide](https://f-droid.org/docs/All_About_Descriptions_Graphics_and_Screenshots/).
 
-Independently build the same tag with `./gradlew :app:assembleRelease` from a
-clean checkout. Use the F-Droid build recipe for this
-rebuild. From the signed build's checkout, compare the APKs using the path to
-the independent checkout as `unsigned_checkout`.
+Run [`scripts/verify-release.sh`](../scripts/verify-release.sh) before pushing
+the tag. Make `apksigcopier` and `sha256sum` available on `PATH`, and set
+`ANDROID_HOME` for the temporary checkout. Use the fingerprint in
+`AllowedAPKSigningKeys` from the F-Droid recipe as `EXPECTED_CERT_SHA256`.
+The script rebuilds the local tag in a fresh checkout with Gradle's build
+cache disabled, checks the APK's package, version, and signing certificate,
+compares it with the independent build, and prints its SHA-256 checksum.
+
+For a release tag that predates the verifier, such as `0.2.0`, run the script
+from a newer Nemi checkout that has both the script and the local release tag.
+Pass the signed APK’s absolute path. The verifier uses the tag as the build
+source.
 
 ```sh
-unsigned_checkout=/path/to/unsigned-checkout
-apksigcopier compare --unsigned \
-  app/build/outputs/apk/release/app-release.apk \
-  "$unsigned_checkout/app/build/outputs/apk/release/app-release-unsigned.apk"
+cd /path/to/nemi-tooling-checkout
+ANDROID_HOME=/path/to/android-sdk ./scripts/verify-release.sh 0.2.0 \
+  /path/to/signed/app-release.apk \
+  EXPECTED_CERT_SHA256
 ```
 
-Publish the verified signed APK as `Nemi-<version>.apk` on the GitHub Release
-for the tag. The [current F-Droid recipe](https://gitlab.com/fdroid/fdroiddata/-/blob/master/metadata/dev.sjaramillo.nemi.yml)
+Push the verified tag and publish the signed APK as `Nemi-<version>.apk` on
+its GitHub Release. When using `gh release create`, pass `--verify-tag` to
+require the tag you pushed. Download the public asset and check that its
+SHA-256 matches the verifier's output. The
+[current F-Droid recipe](https://gitlab.com/fdroid/fdroiddata/-/blob/master/metadata/dev.sjaramillo.nemi.yml)
 automatically detects numeric `X.Y.Z` tags and uses that asset to verify its
-own build against the upstream signed APK. The release must use the signing
-certificate configured in `AllowedAPKSigningKeys`. See the
+own build against the upstream signed APK. See the
 [F-Droid reproducible builds guide](https://f-droid.org/docs/Reproducible_Builds/).
 
-After F-Droid publishes the version, verify the version, descriptions,
-screenshots, and What’s New entry in the [public listing](https://f-droid.org/packages/dev.sjaramillo.nemi/).
+If the [public listing](https://f-droid.org/packages/dev.sjaramillo.nemi/)
+still shows the previous version, compare the GitHub publication time with
+F-Droid's latest [build](https://f-droid.org/repo/status/build.json) and
+[index update](https://f-droid.org/repo/status/update.json). After F-Droid
+publishes the version, verify the version, descriptions, screenshots, and
+What’s New entry before closing the release issue.
