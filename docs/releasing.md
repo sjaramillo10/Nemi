@@ -84,9 +84,15 @@ The script rebuilds the local tag in a fresh checkout with Gradle's build
 cache disabled, checks the APK's package, version, and signing certificate,
 compares it with the independent build, and prints its SHA-256 checksum.
 
+For a release tag that predates the verifier, such as `0.2.0`, run the script
+from a newer Nemi checkout that has both the script and the local release tag.
+Pass the signed APK’s absolute path. The verifier uses the tag as the build
+source.
+
 ```sh
+cd /path/to/nemi-tooling-checkout
 ANDROID_HOME=/path/to/android-sdk ./scripts/verify-release.sh 0.2.0 \
-  app/build/outputs/apk/release/app-release.apk \
+  /path/to/signed/app-release.apk \
   EXPECTED_CERT_SHA256
 ```
 
