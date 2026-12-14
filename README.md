@@ -4,6 +4,8 @@ Nemi is a ridiculously small Android step tracker powered by Health Connect.
 Set a daily goal, see how much you walked this week, and keep your step history
 on your phone.
 
+[<img src="https://f-droid.org/badge/get-it-on.png" alt="Get Nemi on F-Droid" height="80">](https://f-droid.org/packages/dev.sjaramillo.nemi/)
+
 Nemi is a personal app with three priorities, in this order.
 
 1. Be useful for daily step tracking.
@@ -78,18 +80,3 @@ See the [release guide](docs/releasing.md) for release signing and publication.
 
 Nemi began as a fork of [Pedometer](https://github.com/j4velin/Pedometer),
 originally created by Thomas Hoffmann.
-
-### CSV compatibility
-
-Settings exports one row per available daily total and one per available hourly interval.
-Filter to `period=day` when adding daily totals. Hourly detail can be incomplete.
-The interval timestamps preserve both offsets, including when clocks go back.
-
-Nemi restores mixed files, day-only or hour-only files, and headerless 0.1.0 backups.
-The reader introduced in #140 restores daily rows from mixed files and warns that
-hourly detail was skipped. The original 0.1.0 reader requires its headerless format.
-
-Restoring an exact interval again updates its count. If a different backup interval
-overlaps one already accepted, Nemi skips it and reports the conflict. Within a
-file, the first distinct interval takes precedence and its last valid duplicate
-sets the count. Adjacent intervals can both be restored.
