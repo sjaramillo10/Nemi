@@ -8,11 +8,8 @@ import static dev.sjaramillo.nemi.ui.StatsSummary.stepMetric;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.PixelFormat;
-import android.graphics.drawable.Drawable;
 import android.icu.number.Notation;
 import android.icu.number.NumberFormatter;
 import android.icu.number.Precision;
@@ -41,7 +38,7 @@ import java.util.StringJoiner;
 final class StepCharts {
     private StepCharts() {}
 
-    static View todayChart(Context context, HomeUiState state, Palette colors) {
+    static TodayChart todayChart(Context context, HomeUiState state, Palette colors, float progress) {
         var today = state.today();
         Locale locale = context.getResources().getConfiguration().getLocales().get(0);
         var numbers = NumberFormat.getIntegerInstance(locale);
@@ -73,8 +70,8 @@ final class StepCharts {
                 super.onMeasure(square, square);
             }
         };
-        chart.addView(new GoalRing(context, colors, state.progress()),
-                new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+        var ring = new GoalRing(context, colors, progress);
+        chart.addView(ring, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         chart.addView(summary, new FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER));
         var card = card(context, R.string.today, colors);
         var params = new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT);
@@ -82,11 +79,13 @@ final class StepCharts {
         params.topMargin = dp(context, 12);
         params.bottomMargin = dp(context, 20);
         card.addView(chart, params);
-        return card;
+        return new TodayChart(card, ring);
     }
 
+    record TodayChart(View card, GoalRing ring) {}
+
     static View weekChart(Context context, HomeUiState state, Palette colors,
-            Runnable onPreviousWeek, Runnable onNextWeek) {
+            Runnable onPreviousWeek, Runnable onNextWeek, java.util.function.Consumer<LocalDate> onDay) {
         Locale locale = context.getResources().getConfiguration().getLocales().get(0);
         var week = state.week();
         long maximum = week.scaleMaximum(state.goal());
@@ -94,15 +93,16 @@ final class StepCharts {
         String unit = context.getString(R.string.steps_unit);
         var card = card(context, R.string.weekly_rhythm, colors);
         var navigation = row(context);
-        navigation.addView(weekNavigation(context, R.string.previous_week, false, colors, true, onPreviousWeek));
+        navigation.addView(dateNavigation(context, R.string.previous_week, false, colors, onPreviousWeek));
         LocalDate start = week.days().get(0).date();
         LocalDate end = week.days().get(week.days().size() - 1).date();
         var range = label(context, displayWeekRange(start, end, state.date().getYear(), locale),
                 colors.secondary(), 14, 400, true);
         range.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         weighted(navigation, range);
-        navigation.addView(weekNavigation(context, R.string.next_week, true, colors,
-                week.range().canGoNext(), onNextWeek));
+        var next = dateNavigation(context, R.string.next_week, true, colors, onNextWeek);
+        next.setEnabled(week.range().canGoNext());
+        navigation.addView(next);
         item(card, navigation);
 
         if (week.isEmpty()) {
@@ -117,10 +117,11 @@ final class StepCharts {
         var bars = row(context);
         bars.setMinimumWidth(dp(context, 294));
         for (WeekDay day : week.days()) {
-            weighted(bars, weekBar(context, day, state.date(), locale, maximum, state.goal(), colors));
+            weighted(bars, weekBar(context, day, state.date(), locale, maximum, state.goal(), colors, () -> onDay.accept(day.date())));
         }
         scroller.addView(bars, new FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT));
         item(card, scroller, 12);
+        item(card, label(context, context.getString(R.string.day_hint), colors.secondary(), 13, 400, true), 8);
         item(card, divider(context, colors), 12, dp(context, 1));
         item(card, metricPair(context, colors,
                 stepMetric(context, R.string.week_total, numbers.format(week.total()), unit, colors),
@@ -128,54 +129,8 @@ final class StepCharts {
         return card;
     }
 
-    private static View weekNavigation(Context context, int label, boolean forward, Palette colors,
-            boolean enabled, Runnable onClick) {
-        var button = action(context, "", colors, onClick);
-        button.setContentDescription(context.getString(label));
-        button.setEnabled(enabled);
-        button.setForeground(new Drawable() {
-            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            private final Path path = new Path();
-
-            {
-                paint.setColor(enabled ? colors.accent() : withAlpha(colors.text(), 0.38f));
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(dp(context, 2));
-                paint.setStrokeCap(Paint.Cap.ROUND);
-                paint.setStrokeJoin(Paint.Join.ROUND);
-            }
-
-            @Override public void draw(Canvas canvas) {
-                float x = getBounds().exactCenterX();
-                float y = getBounds().exactCenterY();
-                boolean pointsRight = forward == (button.getLayoutDirection() != View.LAYOUT_DIRECTION_RTL);
-                float offset = dp(context, 2) * (pointsRight ? 1 : -1);
-                path.rewind();
-                path.moveTo(x - offset, y - dp(context, 5));
-                path.lineTo(x + offset, y);
-                path.lineTo(x - offset, y + dp(context, 5));
-                canvas.drawPath(path, paint);
-            }
-
-            @Override public void setAlpha(int alpha) {
-                paint.setAlpha(alpha);
-            }
-
-            @Override public void setColorFilter(ColorFilter colorFilter) {
-                paint.setColorFilter(colorFilter);
-            }
-
-            @Override @SuppressWarnings("deprecation")
-            public int getOpacity() {
-                return PixelFormat.TRANSLUCENT;
-            }
-        });
-        button.setForegroundGravity(Gravity.FILL);
-        return button;
-    }
-
     private static View weekBar(Context context, WeekDay day, LocalDate today, Locale locale,
-            long maximum, int goal, Palette colors) {
+            long maximum, int goal, Palette colors, Runnable onClick) {
         Long steps = day.total() == null ? null : day.total().steps();
         boolean reached = steps != null && steps >= goal;
         String date = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)
@@ -194,6 +149,22 @@ final class StepCharts {
             description.add(context.getString(R.string.from_backup));
         }
         var bar = column(context);
+        if (!day.date().isAfter(today)) {
+            var background = new TypedValue();
+            context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, background, true);
+            bar.setBackgroundResource(background.resourceId);
+            bar.setOnClickListener(ignored -> onClick.run());
+            bar.setFocusable(true);
+            bar.setDefaultFocusHighlightEnabled(true);
+            bar.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+                @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+                    super.onInitializeAccessibilityNodeInfo(host, info);
+                    info.setClassName("android.widget.Button");
+                    info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
+                            AccessibilityNodeInfo.ACTION_CLICK, context.getString(R.string.show_day_details)));
+                }
+            });
+        }
         bar.setScreenReaderFocusable(true);
         bar.setContentDescription(description.toString());
         pad(bar, 2, 4);
@@ -244,9 +215,9 @@ final class StepCharts {
         return result.toString();
     }
 
-    private static final class GoalRing extends View {
+    static final class GoalRing extends View {
         private final Palette colors;
-        private final float progress;
+        private float progress;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         GoalRing(Context context, Palette colors, float progress) {
@@ -257,6 +228,13 @@ final class StepCharts {
             paint.setStrokeWidth(dp(context, 20));
             paint.setStrokeCap(Paint.Cap.ROUND);
             setContentDescription(context.getString(R.string.daily_goal_progress));
+        }
+
+        void showProgress(float value) {
+            if (progress != value) {
+                progress = value;
+                invalidate();
+            }
         }
 
         @Override protected void onDraw(Canvas canvas) {

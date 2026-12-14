@@ -9,11 +9,11 @@
     <string name="backup">Backup</string>
     <string name="about">About</string>
     <string name="export_title">Export CSV</string>
-    <string name="export_summary">Save daily steps as a CSV file</string>
+    <string name="export_summary">Save daily totals and hourly steps as a CSV file</string>
     <string name="import_title">Import CSV</string>
-    <string name="import_summary">Restore daily steps from a CSV file</string>
+    <string name="import_summary">Restore daily totals and hourly steps from a CSV file</string>
     <string name="data_exported">Data exported.</string>
-    <string name="entries_imported">%1$d entries imported; %2$d invalid rows ignored.</string>
+    <string name="entries_imported">Days restored: %1$d. Hours restored: %2$d. Rows ignored: %3$d.</string>
     <string name="error_file">Error accessing the file: %s</string>
     <string name="daily_step_goal">Daily step goal</string>
     <string name="about_app_version">App version %s</string>
@@ -23,7 +23,11 @@
 
     <string name="health_connect">Health Connect</string>
     <string name="health_connect_status">Health Connect status</string>
-    <string name="health_connect_description">Nemi reads step totals recorded by this phone through Health Connect. Each refresh checks up to the last 30 days, including today. For each date, Nemi uses the Health Connect total when one is available, even if it’s zero. Imported totals fill in dates without a Health Connect total.</string>
+    <string name="health_connect_description">Nemi reads only the steps this phone records in Health Connect.</string>
+    <string name="how_nemi_counts_steps">How Nemi counts steps</string>
+    <string name="details_expanded">Expanded</string>
+    <string name="details_collapsed">Collapsed</string>
+    <string name="health_connect_details">Health Connect can also include steps from other apps and devices, such as smartwatches. That’s why its total may be higher than Nemi’s.\n\nNemi checks up to the last 30 days, including today. If Health Connect has a total for a day, Nemi uses it, even if it’s zero. A CSV backup can fill in days with no Health Connect total.</string>
     <string name="health_connect_disconnected">Disconnected</string>
     <string name="health_connect_connected">Connected</string>
     <string name="learn_health_connect">Learn about Health Connect</string>
@@ -32,7 +36,7 @@
     <string name="check_health_connect_status">Check Health Connect status in Settings.</string>
     <string name="health_connect_syncing">Refreshing phone steps…</string>
     <string name="health_connect_error">Unable to refresh phone steps. Check Health Connect and try again.</string>
-    <string name="health_connect_privacy_policy">Nemi reads step data recorded by this phone through Health Connect. It stores daily totals only on this device to show recent history and statistics. Nemi does not write Health Connect data and does not transmit your health data.</string>
+    <string name="health_connect_privacy_policy">Nemi reads step data recorded by this phone through Health Connect. It stores daily totals and available hourly steps on this device. You can export both to a CSV file in Settings. Nemi does not write Health Connect data and does not transmit your health data.</string>
 
     <string name="health_connect_update_required">This Android build needs SDK Extension 20 or later to record phone steps in Health Connect. Check for a system update, or import a CSV backup in Settings.</string>
     <string name="health_connect_no_step_counter">Android exposes no step counter on this device. To view existing steps, import a CSV backup in Settings.</string>
@@ -46,9 +50,9 @@
     <string name="weekly_rhythm">Weekly rhythm</string>
     <string name="previous_week">Previous week</string>
     <string name="next_week">Next week</string>
-    <string name="no_steps_for_week">No steps recorded this week</string>
+    <string name="no_steps_for_week">No daily totals are available for this week.</string>
     <string name="steps_unit">steps</string>
-    <string name="no_steps_for_day">No steps recorded</string>
+    <string name="no_steps_for_day">Daily total unavailable</string>
     <string name="future_day">Upcoming</string>
     <string name="daily_goal_progress">Progress toward today’s step goal</string>
     <string name="privacy_title">Health Connect privacy policy</string>
@@ -71,4 +75,23 @@
     <string name="week_average">Daily average</string>
     <string name="steps_per_day">steps per day</string>
     <string name="no_recorded_steps">No recorded steps</string>
+    <string name="day_hint">Tap a day to see step details.</string>
+    <string name="show_day_details">Show day details</string>
+    <string name="daily_steps">Daily Steps</string>
+    <string name="previous_day">Previous day</string>
+    <string name="next_day">Next day</string>
+    <string name="loading_daily_steps">Loading daily steps…</string>
+    <string name="hour_of_day">Hour</string>
+    <string name="hourly_steps_column">Steps</string>
+    <string name="hourly_total">Hourly total*</string>
+    <string name="hourly_total_spoken">Hourly total, %1$s</string>
+    <string name="hourly_total_unavailable">no hourly detail</string>
+    <string name="missing_hour_value">—</string>
+    <string name="no_hourly_detail">— No hourly detail</string>
+    <string name="hourly_total_note">* Hourly total might differ from daily steps</string>
+    <string name="about_step_totals">About step totals</string>
+    <string name="step_totals_explanation">Nemi saves the daily total separately from the hourly breakdown. Some hours may be missing, and older backups may contain only daily totals. Adding the hours shown can therefore give a different number.</string>
+    <string name="overlapping_hours_skipped">Overlapping backup intervals skipped: %1$d.</string>
+    <string name="hour_missing">%1$s, no hourly detail</string>
+    <string name="hour_interval">%1$s to %2$s, %3$s steps</string>
 </resources>

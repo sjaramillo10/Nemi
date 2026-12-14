@@ -21,6 +21,20 @@ of the source branch. Set the version name and code in
 Use the version name as the tag, such as `0.2.0`. Build from a clean checkout
 of the tagged commit.
 
+## Prepare release notes
+
+In the version bump PR, move the entries shipping in this release from
+[`CHANGELOG.md`](../CHANGELOG.md)'s `Unreleased` section into a new section
+headed `## <version> — YYYY-MM-DD`. Keep `Unreleased` at the top for future
+changes.
+
+For a patch release, use the changelog on the patch branch and include only
+what ships from that branch. When bringing the patch back into `develop`,
+preserve its versioned section and any unrelated `Unreleased` entries.
+
+Copy the version's entries into the GitHub Release description. Use those
+same entries as the basis for the release announcement.
+
 ## Build and sign locally
 
 Use the same RSA-3072 signing key for each release. Keep it in a
@@ -48,7 +62,17 @@ privacy alias. Test Steps
 permission, live sync, and CSV export and restore on a physical phone in the
 Owner profile, following [AGENTS.md](../AGENTS.md).
 
-## Publish for F-Droid
+## Publish by distribution channel
+
+### F-Droid
+
+In the version bump PR, add a user-facing summary of up to 500 characters
+to [`fastlane/metadata/android/en-US/changelogs/`](../fastlane/metadata/android/en-US/changelogs).
+Name it after the Android `versionCode`, such as `2.txt` for version code 2.
+Keep the existing files for older versions. Before tagging, make sure the
+release commit includes the new changelog and any listing changes. F-Droid
+reads the descriptions, screenshots, and What’s New text from the release
+source. See the [F-Droid metadata guide](https://f-droid.org/docs/All_About_Descriptions_Graphics_and_Screenshots/).
 
 Independently build the same tag with `./gradlew :app:assembleRelease` from a
 clean checkout. Use the F-Droid build recipe for this
@@ -63,8 +87,11 @@ apksigcopier compare --unsigned \
 ```
 
 Publish the verified signed APK as `Nemi-<version>.apk` on the GitHub Release
-for the tag. In the F-Droid recipe, pin the release commit, use the public asset
-URL in `Builds.binary`, and set `AllowedAPKSigningKeys` to the SHA-256 signing
-certificate fingerprint. F-Droid builds the unsigned APK itself and uses the
-public signed APK to verify reproducibility. See the
+for the tag. The [current F-Droid recipe](https://gitlab.com/fdroid/fdroiddata/-/blob/master/metadata/dev.sjaramillo.nemi.yml)
+automatically detects numeric `X.Y.Z` tags and uses that asset to verify its
+own build against the upstream signed APK. The release must use the signing
+certificate configured in `AllowedAPKSigningKeys`. See the
 [F-Droid reproducible builds guide](https://f-droid.org/docs/Reproducible_Builds/).
+
+After F-Droid publishes the version, verify the version, descriptions,
+screenshots, and What’s New entry in the [public listing](https://f-droid.org/packages/dev.sjaramillo.nemi/).

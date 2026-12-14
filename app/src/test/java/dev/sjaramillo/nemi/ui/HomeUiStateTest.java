@@ -11,7 +11,9 @@ import dev.sjaramillo.nemi.data.DailySteps;
 import dev.sjaramillo.nemi.data.HealthConnectSyncCoordinator;
 import dev.sjaramillo.nemi.data.HealthConnectSyncState;
 import dev.sjaramillo.nemi.data.StepHistoryStats;
+import dev.sjaramillo.nemi.data.HourlySteps;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -100,8 +102,8 @@ public class HomeUiStateTest {
         assertEquals(Long.valueOf(16_000), refreshed.lifetimeSteps());
         assertEquals(List.of(backup, CURRENT), refreshed.week().days().stream()
                 .map(WeekDay::total).filter(java.util.Objects::nonNull).toList());
-        assertEquals(new HomeUiState(refreshed.date(), refreshed.week(), refreshed.today(), refreshed.goal(),
-                HealthConnectSyncState.Error, refreshed.bestDay(), refreshed.lifetimeSteps()), failed);
+        assertEquals(new HomeUiState(refreshed.date(), refreshed.week(), refreshed.today(), true, refreshed.goal(),
+                HealthConnectSyncState.Error, refreshed.bestDay(), refreshed.lifetimeSteps(), null), failed);
     }
 
     @Test
@@ -249,6 +251,22 @@ public class HomeUiStateTest {
     }
 
     @Test
+    public void givenHealthConnectStatuses_whenBindingHome_thenOnlyConditionsNeedingAttentionShow() {
+        // Given
+        var statuses = HealthConnectSyncState.values();
+
+        // When
+        var shown = Arrays.stream(statuses)
+                .filter(status -> state(null, 10_000, status).showHealthConnectStatus())
+                .toList();
+
+        // Then
+        assertEquals(List.of(HealthConnectSyncState.PermissionRequired, HealthConnectSyncState.Unavailable,
+                HealthConnectSyncState.UpdateRequired, HealthConnectSyncState.NoStepCounter,
+                HealthConnectSyncState.Error), shown);
+    }
+
+    @Test
     public void givenAPartialDay_whenComparingStepsToGoal_thenProgressIsFractional() {
         // Given
         var entry = new DailySteps(TODAY.toEpochDay(), 8_844, false);
@@ -359,6 +377,120 @@ public class HomeUiStateTest {
         assertEquals(before, fixture.home.uiState.value());
     }
 
+    @Test
+    public void givenTwoDaysWithHours_whenSelectingAndDismissing_thenFiltersHoursAndPreservesWeek() {
+        // Given
+        var fixture = new Fixture();
+        fixture.home.updateFirstDayOfWeek(MONDAY);
+        var start = TODAY.atStartOfDay().atOffset(ZoneOffset.UTC);
+        var first = new HourlySteps(start.minusDays(1), start.minusDays(1).plusHours(1), 8, true);
+        var second = new HourlySteps(start, start.plusHours(1), 0, true);
+        fixture.history.hours = List.of(first, second);
+        fixture.history.commit(List.of(CURRENT));
+        var week = fixture.home.uiState.value().week();
+
+        // When
+        fixture.home.selectDay(TODAY.minusDays(1));
+        var yesterday = fixture.home.uiState.value().detail().detail();
+        fixture.home.selectDay(TODAY);
+        var today = fixture.home.uiState.value().detail().detail();
+        fixture.home.selectDay(null);
+
+        // Then
+        assertEquals(List.of(first), yesterday.hours());
+        assertEquals(List.of(second), today.hours());
+        assertNull(fixture.home.uiState.value().detail());
+        assertEquals(week, fixture.home.uiState.value().week());
+    }
+
+    @Test
+    public void givenOlderDetailRead_whenSelectionReceivesNewHours_thenLateResultPreservesSelectedDetail() {
+        // Given
+        var worker = new ArrayDeque<Runnable>();
+        var main = new ArrayDeque<Runnable>();
+        var fixture = new Fixture(new History(), withoutPermission(), worker::add, main::add);
+        drain(worker);
+        drain(main);
+        fixture.home.selectDay(TODAY);
+        fixture.history.commit(List.of());
+        drain(worker);
+        var older = new ArrayDeque<>(main);
+        main.clear();
+        var start = TODAY.atStartOfDay().atOffset(ZoneOffset.UTC);
+        var hour = new HourlySteps(start, start.plusHours(1), 30, true);
+        fixture.history.hours = List.of(hour);
+        fixture.history.commit(List.of(CURRENT));
+        drain(worker);
+        drain(main);
+
+        // When
+        drain(older);
+
+        // Then
+        var detail = fixture.home.uiState.value().detail().detail();
+        assertEquals(List.of(hour), detail.hours());
+    }
+
+    @Test
+    public void givenTodayStartsTheHomeWeek_whenBrowsingDailySteps_thenLoadsThePreviousWeekAndStopsAtToday() {
+        // Given
+        var fixture = new Fixture();
+        fixture.home.updateFirstDayOfWeek(SUNDAY);
+        var yesterday = TODAY.minusDays(1);
+        var start = yesterday.atStartOfDay().atOffset(ZoneOffset.UTC);
+        var previousHour = new HourlySteps(start, start.plusHours(1), 800, true);
+        var currentHour = new HourlySteps(start.plusDays(1), start.plusDays(1).plusHours(1), 300, false);
+        fixture.history.hours = List.of(previousHour, currentHour);
+        fixture.history.commit(List.of(CURRENT));
+        var week = fixture.home.uiState.value().week();
+        fixture.home.selectDay(TODAY);
+
+        // When
+        fixture.home.previousDay();
+        var previous = fixture.home.uiState.value().detail();
+        fixture.home.nextDay();
+        fixture.home.nextDay();
+        var current = fixture.home.uiState.value().detail();
+        fixture.home.selectDay(null);
+
+        // Then
+        assertEquals(yesterday, previous.date());
+        assertTrue(previous.canGoNext());
+        assertEquals(List.of(previousHour), previous.detail().hours());
+        assertEquals(TODAY, current.date());
+        assertFalse(current.canGoNext());
+        assertEquals(List.of(currentHour), current.detail().hours());
+        assertEquals(week, fixture.home.uiState.value().week());
+        assertNull(fixture.home.uiState.value().detail());
+    }
+
+    @Test
+    public void givenPendingDailyReads_whenBrowsingQuicklyThenLeaving_thenOnlyTheActiveDateCanPublish() {
+        // Given
+        var worker = new ArrayDeque<Runnable>();
+        var main = new ArrayDeque<Runnable>();
+        var fixture = new Fixture(new History(), withoutPermission(), worker::add, main::add);
+        drain(worker);
+        drain(main);
+        fixture.home.selectDay(TODAY);
+
+        // When
+        fixture.home.previousDay();
+        var pending = fixture.home.uiState.value().detail();
+        worker.remove().run();
+        main.remove().run();
+        var afterOldRead = fixture.home.uiState.value().detail();
+        fixture.home.selectDay(null);
+        drain(worker);
+        drain(main);
+
+        // Then
+        assertEquals(TODAY.minusDays(1), pending.date());
+        assertNull(pending.detail());
+        assertEquals(pending, afterOldRead);
+        assertNull(fixture.home.uiState.value().detail());
+    }
+
     private static void drain(ArrayDeque<Runnable> queue) {
         while (!queue.isEmpty()) {
             queue.remove().run();
@@ -367,7 +499,7 @@ public class HomeUiStateTest {
 
     private static HomeUiState state(DailySteps entry, int goal, HealthConnectSyncState sync) {
         var week = new WeekSelection().range(TODAY, SUNDAY).withEntries(entry == null ? List.of() : List.of(entry));
-        return new HomeUiState(TODAY, week, entry, goal, sync, null, null);
+        return new HomeUiState(TODAY, week, entry, true, goal, sync, null, null, null);
     }
 
     private static final class Fixture {
@@ -407,6 +539,13 @@ public class HomeUiStateTest {
             ranges.add(List.of(start, end));
             return entries.stream()
                     .filter(day -> day.day() >= start.toEpochDay() && day.day() <= end.toEpochDay())
+                    .toList();
+        }
+
+        private List<HourlySteps> hours = List.of();
+
+        @Override public List<HourlySteps> readHours(LocalDate start, LocalDate end) {
+            return hours.stream().filter(hour -> hour.day() >= start.toEpochDay() && hour.day() <= end.toEpochDay())
                     .toList();
         }
 

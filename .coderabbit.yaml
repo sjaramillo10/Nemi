@@ -3,3 +3,14 @@ reviews:
     enabled: true
     drafts: false
     auto_incremental_review: false
+  pre_merge_checks:
+    custom_checks:
+      - name: Changelog entry
+        mode: warning
+        uses_linked_issues: false
+        instructions: |
+          Use the changelog policy in AGENTS.md. For a PR that changes
+          user-visible behavior, check that the diff adds or updates a concise
+          entry under Unreleased in CHANGELOG.md. For a release PR, check
+          that the shipped entries move into the versioned section. For an
+          internal-only PR, check that the PR checklist records that choice.

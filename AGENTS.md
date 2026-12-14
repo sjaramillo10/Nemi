@@ -1,5 +1,10 @@
 # Nemi
 
+Use the README’s priorities when making tradeoffs. Preserve user data and
+established workflows. Favor simple implementations, measure optimizations
+before adding complexity, and verify changes through the paths people actually
+use.
+
 ## Project and build
 
 - Nemi is a single Android module, `:app`. Its application ID and namespace
@@ -20,7 +25,7 @@
   through framework SQLite. Resolve one total per day, preferring Health Connect even when
   its total is zero. Use CSV backup totals when Health Connect has no total for
   that date and preserve `fromBackup`.
-- Keep the SQLite database at version 1. Change the version or add migrations
+- Keep the SQLite database at version 2 with the additive v1 hourly migration. Change the version or add migrations
   only with an explicit policy change.
 - Preserve compatibility with existing CSV backups. Suggest
   `Nemi_YYYY-MM-DD.csv` for new exports using the device's local date when
@@ -41,6 +46,9 @@
 
 - Name types for the responsibility they own. Use provider names for
   provider-specific contracts and domain names for provider-independent ones.
+- Add comments where the reasoning is not immediately clear from the code.
+  Explain why a decision or constraint exists. Let readable code describe
+  what it does.
 - Add deterministic tests under `app/src/test` for behavior changes. Name new
   and updated tests `givenCondition_whenAction_thenExpectedOutcome`
   and use `// Given`, `// When`, and `// Then` blocks.
@@ -60,16 +68,24 @@ Run these commands from the repository root:
 
 ## Device testing
 
+- Use the standard debug build (`dev.sjaramillo.nemi.debug`) for device
+  testing. Update it in place and leave the latest build installed. Its
+  separate application ID lets it coexist with the release app and keeps
+  their app data separate.
 - Deploy with the Android CLI. Identify the Owner with `adb shell pm list users`
   and explicitly scope installation to that user. For example, use
   `--install-options='--user 0'` after confirming Owner is user 0.
 - Install into another profile only when explicitly requested. Compare app
-  installation status across profiles before and after deployment, and leave
-  the debug app installed for the intended user.
+  installation status across profiles before and after deployment.
 - Use synthetic step data for shared captures. If a before screenshot requires
   an older build and an existing install contains personal data, use an
   isolated baseline build with a temporary application ID.
 
 ## Pull requests
 
-Follow the [PR template](.github/pull_request_template.md).
+- Follow the [PR template](.github/pull_request_template.md).
+- Update [CHANGELOG.md](CHANGELOG.md) under `Unreleased` in the same PR as
+  a user-visible change or fix. Describe what users will notice. For
+  internal-only changes, record that in the PR checklist.
+- Follow the [release guide](docs/releasing.md) when moving changelog entries
+  into a versioned section.

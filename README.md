@@ -4,11 +4,17 @@ Nemi is a ridiculously small Android step tracker powered by Health Connect.
 Set a daily goal, see how much you walked this week, and keep your step history
 on your phone.
 
+[<img src="https://f-droid.org/badge/get-it-on.png" alt="Get Nemi on F-Droid" height="80">](https://f-droid.org/packages/dev.sjaramillo.nemi/)
+
 Nemi is a personal app with three priorities, in this order.
 
 1. Be useful for daily step tracking.
 2. Look beautiful.
 3. Be as lightweight as possible.
+
+Everyday interactions should feel thoughtfully designed, and step history should
+be easy to take with you. The app is kept small by making careful choices about
+what ships.
 
 <p>
   <img src="media/home-light.png" alt="Nemi Home in light mode with synthetic step data" width="300">
@@ -24,7 +30,7 @@ Nemi is a personal app with three priorities, in this order.
 
 ## APK size
 
-CI caps the unsigned release APK at **0.1 MB (100,000 bytes)**.
+CI caps the unsigned release APK at **0.5 MB (500,000 bytes)**.
 
 Nemi uses Java, Android framework Views, custom-drawn charts, and Android’s
 built-in SQLite. The app ships without Kotlin, Jetpack Compose, AndroidX, or
@@ -44,7 +50,7 @@ native step tracking.
 ## How Nemi uses your data
 
 In Settings, open Health Connect and tap **Allow steps access** to let Nemi read
-steps recorded by your phone. Nemi stores daily totals on your device, leaves
+steps recorded by your phone. Nemi stores daily totals and available hourly steps on your device, leaves
 Health Connect data untouched, and never transmits your health data. Imported
 CSV totals fill in dates when Health Connect has no total.
 
