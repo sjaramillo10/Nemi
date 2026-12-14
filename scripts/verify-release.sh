@@ -20,6 +20,12 @@ expected_cert=$(printf '%s' "$expected_cert" | tr '[:upper:]' '[:lower:]')
 command -v apksigcopier >/dev/null || fail "Install apksigcopier and add it to PATH"
 command -v sha256sum >/dev/null || fail "Install sha256sum and add it to PATH"
 
+# Git hooks can export repository paths that would redirect Git in the temporary checkout.
+git_local_variables=$(git rev-parse --local-env-vars)
+while IFS= read -r name; do
+    unset "$name"
+done <<< "$git_local_variables"
+
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
 commit=$(git -C "$root" rev-parse --verify --quiet "refs/tags/$tag^{commit}") || fail "Expected a local tag named $tag"
 temp=$(mktemp -d "${TMPDIR:-/tmp}/nemi-verify.XXXXXXXX")
