@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 — 2026-12-13
+
 ### Added
 
 - Tap a day in Weekly Rhythm to see its hourly steps. CSV backups now include
