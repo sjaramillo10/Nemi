@@ -12,6 +12,8 @@
 
 ### Changed
 
+- Nemi’s F-Droid description makes it easier to find as a step counter and
+  explains how step tracking, history, and backups work.
 - Browse hourly steps across dates in a full-screen view, with a total for the
   hours recorded. Back returns to your place in the weekly chart.
   [#153](https://github.com/sjaramillo10/Nemi/pull/153)
