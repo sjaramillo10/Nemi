@@ -46,7 +46,8 @@ public final class TodayGoalCelebrationTest {
     }
 
     @Test
-    public void givenGoalReachedBehindSettings_whenSwipeCancels_thenCelebrationWaitsForCommittedReturn() {
+    public void
+            givenGoalReachedBehindSettings_whenSwipeCancels_thenCelebrationWaitsForCommittedReturn() {
         // Given
         var celebration = new TodayGoalCelebration(preferences(), () -> TODAY);
         var state = state(TODAY, 10_100);
@@ -105,13 +106,23 @@ public final class TodayGoalCelebrationTest {
     }
 
     @Test
-    public void givenYesterdayReachedGoalBehindSettings_whenHomeReturnsDuringRollover_thenWaitsForLoadedToday() {
+    public void
+            givenYesterdayReachedGoalBehindSettings_whenHomeReturnsDuringRollover_thenWaitsForLoadedToday() {
         // Given
         var celebration = new TodayGoalCelebration(preferences(), () -> TODAY);
         var yesterday = state(TODAY.minusDays(1), 12_000);
         var today = state(TODAY, 10_000);
-        var loading = new HomeUiState(TODAY, today.week(), today.today(), false, today.goal(),
-                HealthConnectSyncState.Syncing, null, null, null);
+        var loading =
+                new HomeUiState(
+                        TODAY,
+                        today.week(),
+                        today.today(),
+                        false,
+                        today.goal(),
+                        HealthConnectSyncState.Syncing,
+                        null,
+                        null,
+                        null);
 
         // When
         boolean stale = celebration.shouldPlay(yesterday, 1f, true, true);
@@ -131,6 +142,7 @@ public final class TodayGoalCelebrationTest {
     private static HomeUiState state(LocalDate date, int steps) {
         var entry = new DailySteps(date.toEpochDay(), steps, true);
         var week = new WeekSelection().range(date, DayOfWeek.SUNDAY).withEntries(List.of(entry));
-        return new HomeUiState(date, week, entry, true, 10_000, HealthConnectSyncState.Ready, null, null, null);
+        return new HomeUiState(
+                date, week, entry, true, 10_000, HealthConnectSyncState.Ready, null, null, null);
     }
 }

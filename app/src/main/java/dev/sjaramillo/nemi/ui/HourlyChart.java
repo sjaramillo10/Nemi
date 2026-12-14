@@ -1,7 +1,7 @@
 package dev.sjaramillo.nemi.ui;
 
-import static dev.sjaramillo.nemi.ui.AppComponents.*;
 import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
+import static dev.sjaramillo.nemi.ui.AppComponents.*;
 
 import android.content.Context;
 import android.graphics.Canvas;
@@ -35,9 +35,20 @@ final class HourlyChart {
         var totalRow = row(context);
         totalRow.setMinimumHeight(dp(context, 40));
         totalRow.setScreenReaderFocusable(true);
-        totalRow.setContentDescription(context.getString(R.string.hourly_total_spoken,
-                total == null ? context.getString(R.string.hourly_total_unavailable) : value));
-        var caption = label(context, context.getString(R.string.hourly_total), colors.text(), 14, 700, false);
+        totalRow.setContentDescription(
+                context.getString(
+                        R.string.hourly_total_spoken,
+                        total == null
+                                ? context.getString(R.string.hourly_total_unavailable)
+                                : value));
+        var caption =
+                label(
+                        context,
+                        context.getString(R.string.hourly_total),
+                        colors.text(),
+                        14,
+                        700,
+                        false);
         var count = label(context, value, colors.text(), 14, 700, false);
         caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         count.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -46,13 +57,32 @@ final class HourlyChart {
         item(content, divider(context, colors), 8, dp(context, 1));
         item(content, totalRow, 2);
         item(content, divider(context, colors), 2, dp(context, 1));
-        item(content, label(context, context.getString(R.string.no_hourly_detail), colors.secondary(), 12), 12);
-        item(content, label(context, context.getString(R.string.hourly_total_note), colors.secondary(), 12), 4);
+        item(
+                content,
+                label(
+                        context,
+                        context.getString(R.string.no_hourly_detail),
+                        colors.secondary(),
+                        12),
+                12);
+        item(
+                content,
+                label(
+                        context,
+                        context.getString(R.string.hourly_total_note),
+                        colors.secondary(),
+                        12),
+                4);
         return content;
     }
 
-    private static View table(Context context, DayDetail detail, Palette colors, Locale locale,
-            NumberFormat numbers, String missing) {
+    private static View table(
+            Context context,
+            DayDetail detail,
+            Palette colors,
+            Locale locale,
+            NumberFormat numbers,
+            String missing) {
         var content = column(context);
         var clock = DateTimeFormatter.ofPattern("HH:mm", locale);
         long maximum = 0;
@@ -64,13 +94,24 @@ final class HourlyChart {
 
         var body = column(context);
         int timeWidth = 0;
-        var unit = label(context, context.getString(R.string.hourly_steps_column), colors.secondary(), 13, 600, false);
+        var unit =
+                label(
+                        context,
+                        context.getString(R.string.hourly_steps_column),
+                        colors.secondary(),
+                        13,
+                        600,
+                        false);
         int countWidth = textWidth(unit);
         for (var entry : detail.rows()) {
             var interval = entry.interval();
-            var time = interval == null ? LocalTime.of(entry.hour(), 0) : interval.start().toLocalTime();
+            var time =
+                    interval == null
+                            ? LocalTime.of(entry.hour(), 0)
+                            : interval.start().toLocalTime();
             String caption = clock.format(time);
-            if (interval != null && counts[entry.hour()] > 1) caption += " " + interval.start().getOffset();
+            if (interval != null && counts[entry.hour()] > 1)
+                caption += " " + interval.start().getOffset();
             var line = row(context);
             var tick = label(context, caption, colors.secondary(), 14);
             line.addView(tick);
@@ -79,24 +120,34 @@ final class HourlyChart {
             var bar = new Bar(context, colors, steps, maximum);
             line.addView(bar, new LinearLayout.LayoutParams(0, dp(context, 22), 1));
             String value = steps == null ? missing : numbers.format(steps);
-            var count = label(context, value, steps == null ? colors.secondary() : colors.text(), 14);
+            var count =
+                    label(context, value, steps == null ? colors.secondary() : colors.text(), 14);
             count.setGravity(Gravity.END);
             line.addView(count);
             countWidth = Math.max(countWidth, textWidth(count));
             line.setMinimumHeight(dp(context, 32));
             line.setScreenReaderFocusable(true);
             if (interval == null) {
-                var spokenClock = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale);
-                line.setContentDescription(context.getString(R.string.hour_missing, spokenClock.format(time)));
+                var spokenClock =
+                        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale);
+                line.setContentDescription(
+                        context.getString(R.string.hour_missing, spokenClock.format(time)));
             } else {
-                boolean offsets = counts[entry.hour()] > 1 || !interval.start().getOffset().equals(interval.end().getOffset());
-                boolean crossesDate = !interval.start().toLocalDate().equals(interval.end().toLocalDate());
-                line.setContentDescription(context.getString(R.string.hour_interval,
-                        spokenTime(interval.start(), locale, false, offsets),
-                        spokenTime(interval.end(), locale, crossesDate, offsets), value));
+                boolean offsets =
+                        counts[entry.hour()] > 1
+                                || !interval.start().getOffset().equals(interval.end().getOffset());
+                boolean crossesDate =
+                        !interval.start().toLocalDate().equals(interval.end().toLocalDate());
+                line.setContentDescription(
+                        context.getString(
+                                R.string.hour_interval,
+                                spokenTime(interval.start(), locale, false, offsets),
+                                spokenTime(interval.end(), locale, crossesDate, offsets),
+                                value));
             }
             for (int i = 0; i < line.getChildCount(); i++) {
-                line.getChildAt(i).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                line.getChildAt(i)
+                        .setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             }
             item(body, line);
         }
@@ -106,23 +157,35 @@ final class HourlyChart {
             line.getChildAt(2).getLayoutParams().width = countWidth + dp(context, 8);
         }
         var axis = row(context);
-        axis.addView(label(context, context.getString(R.string.hour_of_day), colors.secondary(), 13, 600, false),
+        axis.addView(
+                label(
+                        context,
+                        context.getString(R.string.hour_of_day),
+                        colors.secondary(),
+                        13,
+                        600,
+                        false),
                 new LinearLayout.LayoutParams(timeWidth + dp(context, 10), WRAP_CONTENT));
         var scale = row(context);
         weighted(scale, label(context, "0", colors.secondary(), 11));
-        if (maximum > 0) scale.addView(label(context, numbers.format(maximum), colors.secondary(), 11));
+        if (maximum > 0)
+            scale.addView(label(context, numbers.format(maximum), colors.secondary(), 11));
         weighted(axis, scale);
         unit.setGravity(Gravity.END);
-        axis.addView(unit, new LinearLayout.LayoutParams(countWidth + dp(context, 8), WRAP_CONTENT));
+        axis.addView(
+                unit, new LinearLayout.LayoutParams(countWidth + dp(context, 8), WRAP_CONTENT));
         item(content, axis);
         item(content, divider(context, colors), 4, dp(context, 1));
         item(content, body, 6);
         return content;
     }
 
-    static String spokenTime(OffsetDateTime endpoint, Locale locale, boolean includeDate, boolean includeOffset) {
-        var format = new DateTimeFormatterBuilder()
-                .appendLocalized(includeDate ? FormatStyle.MEDIUM : null, FormatStyle.SHORT);
+    static String spokenTime(
+            OffsetDateTime endpoint, Locale locale, boolean includeDate, boolean includeOffset) {
+        var format =
+                new DateTimeFormatterBuilder()
+                        .appendLocalized(
+                                includeDate ? FormatStyle.MEDIUM : null, FormatStyle.SHORT);
         if (includeOffset) format.appendLiteral(' ').appendLocalizedOffset(TextStyle.FULL);
         return format.toFormatter(locale).format(endpoint);
     }
@@ -144,7 +207,8 @@ final class HourlyChart {
             this.maximum = maximum;
         }
 
-        @Override protected void onDraw(Canvas canvas) {
+        @Override
+        protected void onDraw(Canvas canvas) {
             float middle = getHeight() / 2f;
             float radius = dp(getContext(), 4);
             paint.setColor(colors.divider());
@@ -155,7 +219,8 @@ final class HourlyChart {
             if (steps == null || steps == 0) return;
             paint.setColor(colors.bar());
             float width = (float) (getWidth() * (steps.doubleValue() / maximum));
-            canvas.drawRoundRect(0, middle - radius, Math.max(1, width), middle + radius, radius, radius, paint);
+            canvas.drawRoundRect(
+                    0, middle - radius, Math.max(1, width), middle + radius, radius, radius, paint);
         }
     }
 }

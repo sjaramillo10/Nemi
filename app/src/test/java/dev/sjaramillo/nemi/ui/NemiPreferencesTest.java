@@ -11,7 +11,8 @@ import org.junit.Test;
 
 public class NemiPreferencesTest {
     @Test
-    public void givenAStoredGoal_whenAdjustmentsArriveWithoutObserving_thenEachUsesAndPersistsTheLatestValue() {
+    public void
+            givenAStoredGoal_whenAdjustmentsArriveWithoutObserving_thenEachUsesAndPersistsTheLatestValue() {
         // Given
         var stored = new HashMap<String, Object>(Map.of("goal", 7_550, "theme", "dark"));
         var preferences = inMemoryPreferences(stored);
@@ -30,30 +31,41 @@ public class NemiPreferencesTest {
     }
 
     static SharedPreferences inMemoryPreferences(Map<String, Object> stored) {
-        return proxy(SharedPreferences.class, (instance, method, args) -> switch (method.getName()) {
-            case "getInt", "getString" -> stored.getOrDefault(args[0], args[1]);
-            case "edit" -> inMemoryEditor(stored);
-            default -> throw new AssertionError("Unexpected preferences method " + method.getName());
-        });
+        return proxy(
+                SharedPreferences.class,
+                (instance, method, args) ->
+                        switch (method.getName()) {
+                            case "getInt", "getString" -> stored.getOrDefault(args[0], args[1]);
+                            case "edit" -> inMemoryEditor(stored);
+                            default ->
+                                    throw new AssertionError(
+                                            "Unexpected preferences method " + method.getName());
+                        });
     }
 
     private static SharedPreferences.Editor inMemoryEditor(Map<String, Object> stored) {
         var staged = new HashMap<String, Object>();
-        return proxy(SharedPreferences.Editor.class, (instance, method, args) -> switch (method.getName()) {
-            case "putInt", "putString" -> {
-                staged.put((String) args[0], args[1]);
-                yield instance;
-            }
-            case "apply" -> {
-                stored.putAll(staged);
-                staged.clear();
-                yield null;
-            }
-            default -> throw new AssertionError("Unexpected editor method " + method.getName());
-        });
+        return proxy(
+                SharedPreferences.Editor.class,
+                (instance, method, args) ->
+                        switch (method.getName()) {
+                            case "putInt", "putString" -> {
+                                staged.put((String) args[0], args[1]);
+                                yield instance;
+                            }
+                            case "apply" -> {
+                                stored.putAll(staged);
+                                staged.clear();
+                                yield null;
+                            }
+                            default ->
+                                    throw new AssertionError(
+                                            "Unexpected editor method " + method.getName());
+                        });
     }
 
     private static <T> T proxy(Class<T> type, InvocationHandler handler) {
-        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, handler));
+        return type.cast(
+                Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, handler));
     }
 }

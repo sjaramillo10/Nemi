@@ -1,14 +1,15 @@
 package dev.sjaramillo.nemi.ui;
 
 import static org.junit.Assert.assertEquals;
-import org.junit.Test;
 
-import java.util.List;
 import java.util.Arrays;
+import java.util.List;
+import org.junit.Test;
 
 public class AppThemeTest {
     @Test
-    public void givenStoredThemeValues_whenDecoded_thenKnownChoicesRestoreAndOtherValuesDefaultToSystem() {
+    public void
+            givenStoredThemeValues_whenDecoded_thenKnownChoicesRestoreAndOtherValuesDefaultToSystem() {
         // Given
         var values = Arrays.asList("system", "light", "dark", null, "unknown");
 
@@ -16,11 +17,19 @@ public class AppThemeTest {
         var themes = values.stream().map(AppTheme::fromPreference).toList();
 
         // Then
-        assertEquals(List.of(AppTheme.SYSTEM, AppTheme.LIGHT, AppTheme.DARK, AppTheme.SYSTEM, AppTheme.SYSTEM), themes);
+        assertEquals(
+                List.of(
+                        AppTheme.SYSTEM,
+                        AppTheme.LIGHT,
+                        AppTheme.DARK,
+                        AppTheme.SYSTEM,
+                        AppTheme.SYSTEM),
+                themes);
     }
 
     @Test
-    public void givenExplicitAndSystemThemes_whenAndroidThemeChanges_thenOnlySystemFollowsAndroid() {
+    public void
+            givenExplicitAndSystemThemes_whenAndroidThemeChanges_thenOnlySystemFollowsAndroid() {
         // Given
         var themes = List.of(AppTheme.SYSTEM, AppTheme.LIGHT, AppTheme.DARK);
 

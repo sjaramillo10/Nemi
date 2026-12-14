@@ -18,12 +18,15 @@ public final class NemiApplication extends Application {
     private NemiPreferences preferences;
     private HealthConnectSyncCoordinator healthConnect;
 
-    @Override public void onCreate() {
+    @Override
+    public void onCreate() {
         super.onCreate();
         var main = getMainExecutor();
         steps = new StepsRepository(new NemiDatabase(this), main);
         preferences = new NemiPreferences(getSharedPreferences("nemi", MODE_PRIVATE));
-        healthConnect = new HealthConnectSyncCoordinator(new PhoneStepsDataSource(this), steps, worker, main);
+        healthConnect =
+                new HealthConnectSyncCoordinator(
+                        new PhoneStepsDataSource(this), steps, worker, main);
     }
 
     public HomeViewModel createHomeViewModel() {

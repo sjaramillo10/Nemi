@@ -36,10 +36,13 @@ public class BackupWorkTest {
         var database = new ArrayDeque<Runnable>();
         var backup = new BackupWork(database::add, Runnable::run);
         var wrote = new AtomicBoolean();
-        var result = backup.importFile(() -> "CSV", value -> {
-            wrote.set(true);
-            return value;
-        });
+        var result =
+                backup.importFile(
+                        () -> "CSV",
+                        value -> {
+                            wrote.set(true);
+                            return value;
+                        });
 
         // When
         backup.close();
@@ -57,13 +60,16 @@ public class BackupWorkTest {
         var wrote = new AtomicBoolean();
 
         // When
-        var result = backup.importFile(() -> {
-            backup.close();
-            return "CSV";
-        }, value -> {
-            wrote.set(true);
-            return value;
-        });
+        var result =
+                backup.importFile(
+                        () -> {
+                            backup.close();
+                            return "CSV";
+                        },
+                        value -> {
+                            wrote.set(true);
+                            return value;
+                        });
 
         // Then
         assertFalse(wrote.get());

@@ -1,6 +1,7 @@
 package dev.sjaramillo.nemi.ui;
 
 import static org.junit.Assert.assertEquals;
+
 import org.junit.Test;
 
 public class HeaderScrollTest {
@@ -31,7 +32,8 @@ public class HeaderScrollTest {
     }
 
     @Test
-    public void givenACardTallerThanTheViewport_whenRevealingItFromAbove_thenItsTopFitsBelowTheHeader() {
+    public void
+            givenACardTallerThanTheViewport_whenRevealingItFromAbove_thenItsTopFitsBelowTheHeader() {
         // Given
         var viewportTop = 240;
         var viewportBottom = 900;

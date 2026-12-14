@@ -19,22 +19,46 @@ final class StatsSummary {
     static View create(Context context, DailySteps record, Long lifetimeSteps, Palette colors) {
         var locale = context.getResources().getConfiguration().getLocales().get(0);
         var numbers = NumberFormat.getIntegerInstance(locale);
-        String recordDate = record == null ? context.getString(R.string.no_recorded_steps)
-                : DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
-                        .format(LocalDate.ofEpochDay(record.day()));
+        String recordDate =
+                record == null
+                        ? context.getString(R.string.no_recorded_steps)
+                        : DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+                                .withLocale(locale)
+                                .format(LocalDate.ofEpochDay(record.day()));
         var card = card(context, R.string.your_journey, colors);
-        item(card, metricPair(context, colors,
-                stepMetric(context, R.string.best_day, record == null ? "—" : numbers.format(record.steps()),
-                        recordDate, colors),
-                stepMetric(context, R.string.lifetime_steps,
-                        lifetimeSteps == null ? "—" : numbers.format(lifetimeSteps),
-                        context.getString(R.string.steps_unit), colors)));
+        item(
+                card,
+                metricPair(
+                        context,
+                        colors,
+                        stepMetric(
+                                context,
+                                R.string.best_day,
+                                record == null ? "—" : numbers.format(record.steps()),
+                                recordDate,
+                                colors),
+                        stepMetric(
+                                context,
+                                R.string.lifetime_steps,
+                                lifetimeSteps == null ? "—" : numbers.format(lifetimeSteps),
+                                context.getString(R.string.steps_unit),
+                                colors)));
         item(card, divider(context, colors), 16, dp(context, 1));
-        item(card, label(context, context.getString(R.string.journey_slogan), colors.secondary(), 13, 400, true), 12);
+        item(
+                card,
+                label(
+                        context,
+                        context.getString(R.string.journey_slogan),
+                        colors.secondary(),
+                        13,
+                        400,
+                        true),
+                12);
         return card;
     }
 
-    static View stepMetric(Context context, int title, String value, String detail, Palette colors) {
+    static View stepMetric(
+            Context context, int title, String value, String detail, Palette colors) {
         var metric = column(context);
         metric.setScreenReaderFocusable(true);
         item(metric, label(context, context.getString(title), colors.secondary(), 14, 400, true));

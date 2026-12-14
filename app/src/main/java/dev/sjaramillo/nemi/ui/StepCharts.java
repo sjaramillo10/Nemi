@@ -38,41 +38,83 @@ import java.util.StringJoiner;
 final class StepCharts {
     private StepCharts() {}
 
-    static TodayChart todayChart(Context context, HomeUiState state, Palette colors, float progress) {
+    static TodayChart todayChart(
+            Context context, HomeUiState state, Palette colors, float progress) {
         var today = state.today();
         Locale locale = context.getResources().getConfiguration().getLocales().get(0);
         var numbers = NumberFormat.getIntegerInstance(locale);
         var summary = column(context);
-        var count = label(context, today != null ? numbers.format(today.steps()) : "—",
-                colors.text(), 38, 700, true);
+        var count =
+                label(
+                        context,
+                        today != null ? numbers.format(today.steps()) : "—",
+                        colors.text(),
+                        38,
+                        700,
+                        true);
         autoSize(count, 10, 38);
         item(summary, count);
         if (today == null) {
             Integer message = state.todayEmptyMessage();
             if (message != null) {
-                item(summary, label(context, context.getString(message), colors.secondary(), 13, 400, true));
+                item(
+                        summary,
+                        label(
+                                context,
+                                context.getString(message),
+                                colors.secondary(),
+                                13,
+                                400,
+                                true));
             }
         } else {
-            item(summary, label(context, context.getString(R.string.steps_unit), colors.secondary(), 14, 400, true));
+            item(
+                    summary,
+                    label(
+                            context,
+                            context.getString(R.string.steps_unit),
+                            colors.secondary(),
+                            14,
+                            400,
+                            true));
             if (today.fromBackup()) {
-                item(summary, label(context, context.getString(R.string.from_backup), colors.secondary(), 12, 400, true));
+                item(
+                        summary,
+                        label(
+                                context,
+                                context.getString(R.string.from_backup),
+                                colors.secondary(),
+                                12,
+                                400,
+                                true));
             }
             if (state.reachedGoal(today.steps())) {
-                item(summary, label(context, context.getString(R.string.goal_reached), colors.accent(), 12, 400, true));
+                item(
+                        summary,
+                        label(
+                                context,
+                                context.getString(R.string.goal_reached),
+                                colors.accent(),
+                                12,
+                                400,
+                                true));
             }
         }
 
-        var chart = new FrameLayout(context) {
-            @Override protected void onMeasure(int widthSpec, int heightSpec) {
-                int diameter = Math.min(MeasureSpec.getSize(widthSpec), dp(context, 214));
-                summary.getLayoutParams().width = (int) (diameter * 0.72f);
-                int square = MeasureSpec.makeMeasureSpec(diameter, MeasureSpec.EXACTLY);
-                super.onMeasure(square, square);
-            }
-        };
+        var chart =
+                new FrameLayout(context) {
+                    @Override
+                    protected void onMeasure(int widthSpec, int heightSpec) {
+                        int diameter = Math.min(MeasureSpec.getSize(widthSpec), dp(context, 214));
+                        summary.getLayoutParams().width = (int) (diameter * 0.72f);
+                        int square = MeasureSpec.makeMeasureSpec(diameter, MeasureSpec.EXACTLY);
+                        super.onMeasure(square, square);
+                    }
+                };
         var ring = new GoalRing(context, colors, progress);
         chart.addView(ring, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
-        chart.addView(summary, new FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER));
+        chart.addView(
+                summary, new FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER));
         var card = card(context, R.string.today, colors);
         var params = new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT);
         params.gravity = Gravity.CENTER_HORIZONTAL;
@@ -84,8 +126,13 @@ final class StepCharts {
 
     record TodayChart(View card, GoalRing ring) {}
 
-    static View weekChart(Context context, HomeUiState state, Palette colors,
-            Runnable onPreviousWeek, Runnable onNextWeek, java.util.function.Consumer<LocalDate> onDay) {
+    static View weekChart(
+            Context context,
+            HomeUiState state,
+            Palette colors,
+            Runnable onPreviousWeek,
+            Runnable onNextWeek,
+            java.util.function.Consumer<LocalDate> onDay) {
         Locale locale = context.getResources().getConfiguration().getLocales().get(0);
         var week = state.week();
         long maximum = week.scaleMaximum(state.goal());
@@ -93,11 +140,18 @@ final class StepCharts {
         String unit = context.getString(R.string.steps_unit);
         var card = card(context, R.string.weekly_rhythm, colors);
         var navigation = row(context);
-        navigation.addView(dateNavigation(context, R.string.previous_week, false, colors, onPreviousWeek));
+        navigation.addView(
+                dateNavigation(context, R.string.previous_week, false, colors, onPreviousWeek));
         LocalDate start = week.days().get(0).date();
         LocalDate end = week.days().get(week.days().size() - 1).date();
-        var range = label(context, displayWeekRange(start, end, state.date().getYear(), locale),
-                colors.secondary(), 14, 400, true);
+        var range =
+                label(
+                        context,
+                        displayWeekRange(start, end, state.date().getYear(), locale),
+                        colors.secondary(),
+                        14,
+                        400,
+                        true);
         range.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         weighted(navigation, range);
         var next = dateNavigation(context, R.string.next_week, true, colors, onNextWeek);
@@ -106,7 +160,8 @@ final class StepCharts {
         item(card, navigation);
 
         if (week.isEmpty()) {
-            var empty = label(context, context.getString(R.string.no_steps_for_week), colors.text());
+            var empty =
+                    label(context, context.getString(R.string.no_steps_for_week), colors.text());
             pad(empty, 16, 0);
             item(card, empty, 12);
         }
@@ -117,29 +172,79 @@ final class StepCharts {
         var bars = row(context);
         bars.setMinimumWidth(dp(context, 294));
         for (WeekDay day : week.days()) {
-            weighted(bars, weekBar(context, day, state.date(), locale, maximum, state.goal(), colors, () -> onDay.accept(day.date())));
+            weighted(
+                    bars,
+                    weekBar(
+                            context,
+                            day,
+                            state.date(),
+                            locale,
+                            maximum,
+                            state.goal(),
+                            colors,
+                            () -> onDay.accept(day.date())));
         }
         scroller.addView(bars, new FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT));
         item(card, scroller, 12);
-        item(card, label(context, context.getString(R.string.day_hint), colors.secondary(), 13, 400, true), 8);
+        item(
+                card,
+                label(
+                        context,
+                        context.getString(R.string.day_hint),
+                        colors.secondary(),
+                        13,
+                        400,
+                        true),
+                8);
         item(card, divider(context, colors), 12, dp(context, 1));
-        item(card, metricPair(context, colors,
-                stepMetric(context, R.string.week_total, numbers.format(week.total()), unit, colors),
-                stepMetric(context, R.string.week_average, numbers.format(week.average()), unit, colors)), 12);
+        item(
+                card,
+                metricPair(
+                        context,
+                        colors,
+                        stepMetric(
+                                context,
+                                R.string.week_total,
+                                numbers.format(week.total()),
+                                unit,
+                                colors),
+                        stepMetric(
+                                context,
+                                R.string.week_average,
+                                numbers.format(week.average()),
+                                unit,
+                                colors)),
+                12);
         return card;
     }
 
-    private static View weekBar(Context context, WeekDay day, LocalDate today, Locale locale,
-            long maximum, int goal, Palette colors, Runnable onClick) {
+    private static View weekBar(
+            Context context,
+            WeekDay day,
+            LocalDate today,
+            Locale locale,
+            long maximum,
+            int goal,
+            Palette colors,
+            Runnable onClick) {
         Long steps = day.total() == null ? null : day.total().steps();
         boolean reached = steps != null && steps >= goal;
-        String date = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)
-                .withLocale(locale).format(day.date());
+        String date =
+                DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)
+                        .withLocale(locale)
+                        .format(day.date());
         String total;
         if (steps != null) {
-            total = context.getString(R.string.step_count, NumberFormat.getIntegerInstance(locale).format(steps));
+            total =
+                    context.getString(
+                            R.string.step_count,
+                            NumberFormat.getIntegerInstance(locale).format(steps));
         } else {
-            total = context.getString(day.date().isAfter(today) ? R.string.future_day : R.string.no_steps_for_day);
+            total =
+                    context.getString(
+                            day.date().isAfter(today)
+                                    ? R.string.future_day
+                                    : R.string.no_steps_for_day);
         }
         var description = new StringJoiner(", ").add(date).add(total);
         if (reached) {
@@ -151,32 +256,50 @@ final class StepCharts {
         var bar = column(context);
         if (!day.date().isAfter(today)) {
             var background = new TypedValue();
-            context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, background, true);
+            context.getTheme()
+                    .resolveAttribute(android.R.attr.selectableItemBackground, background, true);
             bar.setBackgroundResource(background.resourceId);
             bar.setOnClickListener(ignored -> onClick.run());
             bar.setFocusable(true);
             bar.setDefaultFocusHighlightEnabled(true);
-            bar.setAccessibilityDelegate(new View.AccessibilityDelegate() {
-                @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
-                    super.onInitializeAccessibilityNodeInfo(host, info);
-                    info.setClassName("android.widget.Button");
-                    info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
-                            AccessibilityNodeInfo.ACTION_CLICK, context.getString(R.string.show_day_details)));
-                }
-            });
+            bar.setAccessibilityDelegate(
+                    new View.AccessibilityDelegate() {
+                        @Override
+                        public void onInitializeAccessibilityNodeInfo(
+                                View host, AccessibilityNodeInfo info) {
+                            super.onInitializeAccessibilityNodeInfo(host, info);
+                            info.setClassName("android.widget.Button");
+                            info.addAction(
+                                    new AccessibilityNodeInfo.AccessibilityAction(
+                                            AccessibilityNodeInfo.ACTION_CLICK,
+                                            context.getString(R.string.show_day_details)));
+                        }
+                    });
         }
         bar.setScreenReaderFocusable(true);
         bar.setContentDescription(description.toString());
         pad(bar, 2, 4);
         item(bar, new WeekPlot(context, colors, steps, maximum, reached), 0, dp(context, 104));
-        String compact = steps == null ? "—" : NumberFormatter.withLocale(locale)
-                .notation(Notation.compactShort()).precision(Precision.maxFraction(1))
-                .format(steps).toString();
-        String weekday = day.date().getDayOfWeek().getDisplayName(TextStyle.SHORT_STANDALONE, locale);
+        String compact =
+                steps == null
+                        ? "—"
+                        : NumberFormatter.withLocale(locale)
+                                .notation(Notation.compactShort())
+                                .precision(Precision.maxFraction(1))
+                                .format(steps)
+                                .toString();
+        String weekday =
+                day.date().getDayOfWeek().getDisplayName(TextStyle.SHORT_STANDALONE, locale);
         boolean current = day.date().equals(today);
         item(bar, chartLabel(context, compact, colors.text(), 400), 4);
-        item(bar, chartLabel(context, weekday, current ? colors.accent() : colors.text(),
-                current ? 600 : 400), 4);
+        item(
+                bar,
+                chartLabel(
+                        context,
+                        weekday,
+                        current ? colors.accent() : colors.text(),
+                        current ? 600 : 400),
+                4);
         return bar;
     }
 
@@ -192,11 +315,13 @@ final class StepCharts {
         view.setAutoSizeTextTypeUniformWithConfiguration(min, max, 1, TypedValue.COMPLEX_UNIT_SP);
     }
 
-    private static String displayWeekRange(LocalDate start, LocalDate end, int currentYear, Locale locale) {
+    private static String displayWeekRange(
+            LocalDate start, LocalDate end, int currentYear, Locale locale) {
         boolean showYear = start.getYear() != currentYear || end.getYear() != currentYear;
         var format = DateIntervalFormat.getInstance(showYear ? "yyMMMd" : "MMMd", locale);
         format.setTimeZone(TimeZone.getTimeZone("UTC"));
-        var interval = new DateInterval(start.toEpochDay() * 86_400_000L, end.toEpochDay() * 86_400_000L);
+        var interval =
+                new DateInterval(start.toEpochDay() * 86_400_000L, end.toEpochDay() * 86_400_000L);
         var formatted = format.formatToValue(interval);
         if (!showYear || !"en".equals(locale.getLanguage())) {
             return formatted.toString();
@@ -237,22 +362,32 @@ final class StepCharts {
             }
         }
 
-        @Override protected void onDraw(Canvas canvas) {
+        @Override
+        protected void onDraw(Canvas canvas) {
             float inset = paint.getStrokeWidth() / 2;
             paint.setColor(colors.track());
             canvas.drawCircle(getWidth() / 2f, getHeight() / 2f, getWidth() / 2f - inset, paint);
             if (progress > 0) {
                 paint.setColor(colors.accent());
-                canvas.drawArc(inset, inset, getWidth() - inset, getHeight() - inset,
-                        -90, 360 * progress, false, paint);
+                canvas.drawArc(
+                        inset,
+                        inset,
+                        getWidth() - inset,
+                        getHeight() - inset,
+                        -90,
+                        360 * progress,
+                        false,
+                        paint);
             }
         }
 
-        @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+        @Override
+        public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
             super.onInitializeAccessibilityNodeInfo(info);
             info.setClassName("android.widget.ProgressBar");
-            info.setRangeInfo(new AccessibilityNodeInfo.RangeInfo(
-                    AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_PERCENT, 0, 1, progress));
+            info.setRangeInfo(
+                    new AccessibilityNodeInfo.RangeInfo(
+                            AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_PERCENT, 0, 1, progress));
         }
     }
 
@@ -272,7 +407,8 @@ final class StepCharts {
             this.reached = reached;
         }
 
-        @Override protected void onDraw(Canvas canvas) {
+        @Override
+        protected void onDraw(Canvas canvas) {
             Context context = getContext();
             float width = getWidth() * 0.55f;
             float left = (getWidth() - width) / 2;
@@ -284,7 +420,10 @@ final class StepCharts {
                 canvas.drawRect(left, bottom - dp(context, 1), right, bottom, paint);
                 return;
             }
-            float height = Math.max(dp(context, 2), (float) ((getHeight() - dp(context, 16)) * ((double) steps / maximum)));
+            float height =
+                    Math.max(
+                            dp(context, 2),
+                            (float) ((getHeight() - dp(context, 16)) * ((double) steps / maximum)));
             float top = bottom - height;
             float radius = Math.min(dp(context, 5), height / 2);
             canvas.drawRoundRect(left, top, right, bottom, radius, radius, paint);

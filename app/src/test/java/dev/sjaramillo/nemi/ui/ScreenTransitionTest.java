@@ -71,7 +71,8 @@ public final class ScreenTransitionTest {
     }
 
     @Test
-    public void givenAScreenHasClosed_whenAnotherOpensAndBackHasNoGesture_thenItUsesTheMatchingSlide() {
+    public void
+            givenAScreenHasClosed_whenAnotherOpensAndBackHasNoGesture_thenItUsesTheMatchingSlide() {
         // Given
         var transition = new ScreenTransition(true);
         transition.startBack(1);

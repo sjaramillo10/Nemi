@@ -3,9 +3,9 @@ package dev.sjaramillo.nemi.ui;
 import dev.sjaramillo.nemi.R;
 import dev.sjaramillo.nemi.State;
 import dev.sjaramillo.nemi.data.DailySteps;
-import dev.sjaramillo.nemi.data.HourlySteps;
 import dev.sjaramillo.nemi.data.HealthConnectSyncCoordinator;
 import dev.sjaramillo.nemi.data.HealthConnectSyncState;
+import dev.sjaramillo.nemi.data.HourlySteps;
 import dev.sjaramillo.nemi.data.StepHistoryStats;
 import dev.sjaramillo.nemi.data.StepsRepository;
 import java.time.DayOfWeek;
@@ -44,26 +44,47 @@ public final class HomeViewModel {
     private StepHistoryStats history;
     final State<HomeUiState> uiState;
 
-    public HomeViewModel(NemiPreferences preferences, StepsRepository steps,
-            HealthConnectSyncCoordinator coordinator, Executor worker, Executor main) {
-        this(preferences, new StepsHistory() {
-            @Override public Runnable observeChanges(Runnable observer) {
-                return steps.observeChanges(observer);
-            }
-            @Override public List<DailySteps> readDays(LocalDate start, LocalDate end) {
-                return steps.readDays(start, end);
-            }
-            @Override public List<HourlySteps> readHours(LocalDate start, LocalDate end) {
-                return steps.readHours(start.toEpochDay(), end.toEpochDay());
-            }
-            @Override public StepHistoryStats historyStats() {
-                return steps.historyStats();
-            }
-        }, coordinator, worker, main, LocalDate::now);
+    public HomeViewModel(
+            NemiPreferences preferences,
+            StepsRepository steps,
+            HealthConnectSyncCoordinator coordinator,
+            Executor worker,
+            Executor main) {
+        this(
+                preferences,
+                new StepsHistory() {
+                    @Override
+                    public Runnable observeChanges(Runnable observer) {
+                        return steps.observeChanges(observer);
+                    }
+
+                    @Override
+                    public List<DailySteps> readDays(LocalDate start, LocalDate end) {
+                        return steps.readDays(start, end);
+                    }
+
+                    @Override
+                    public List<HourlySteps> readHours(LocalDate start, LocalDate end) {
+                        return steps.readHours(start.toEpochDay(), end.toEpochDay());
+                    }
+
+                    @Override
+                    public StepHistoryStats historyStats() {
+                        return steps.historyStats();
+                    }
+                },
+                coordinator,
+                worker,
+                main,
+                LocalDate::now);
     }
 
-    HomeViewModel(NemiPreferences preferences, StepsHistory steps,
-            HealthConnectSyncCoordinator coordinator, Executor worker, Executor main,
+    HomeViewModel(
+            NemiPreferences preferences,
+            StepsHistory steps,
+            HealthConnectSyncCoordinator coordinator,
+            Executor worker,
+            Executor main,
             Supplier<LocalDate> clock) {
         this.clock = clock;
         date = displayedDate = clock.get();
@@ -76,14 +97,15 @@ public final class HomeViewModel {
         uiState = new State<>(snapshot());
         stopGoal = preferences.goal.observe(ignored -> publish());
         stopSync = coordinator.observe(ignored -> publish());
-        stopSteps = steps.observeChanges(() -> {
-            readToday();
-            readWeek(true);
-            readHistory();
-            if (selectedDay != null) {
-                readDetail(selectedDay);
-            }
-        });
+        stopSteps =
+                steps.observeChanges(() -> {
+                    readToday();
+                    readWeek(true);
+                    readHistory();
+                    if (selectedDay != null) {
+                        readDetail(selectedDay);
+                    }
+                });
     }
 
     void updateFirstDayOfWeek(DayOfWeek value) {
@@ -224,24 +246,46 @@ public final class HomeViewModel {
     }
 
     private HomeUiState snapshot() {
-        var detail = selectedDay == null ? null : new DayDetailUiState(selectedDay, dayDetail, selectedDay.isBefore(date));
-        return new HomeUiState(displayedDate, week, today, todayLoaded, preferences.goal.value(), coordinator.state(),
+        var detail =
+                selectedDay == null
+                        ? null
+                        : new DayDetailUiState(selectedDay, dayDetail, selectedDay.isBefore(date));
+        return new HomeUiState(
+                displayedDate,
+                week,
+                today,
+                todayLoaded,
+                preferences.goal.value(),
+                coordinator.state(),
                 history == null ? null : history.bestDay(),
-                history == null ? null : history.lifetimeSteps(), detail);
+                history == null ? null : history.lifetimeSteps(),
+                detail);
     }
 
     interface StepsHistory {
         Runnable observeChanges(Runnable observer);
+
         List<DailySteps> readDays(LocalDate start, LocalDate end);
+
         List<HourlySteps> readHours(LocalDate start, LocalDate end);
+
         StepHistoryStats historyStats();
     }
 }
 
-record HomeUiState(LocalDate date, WeeklySteps week, DailySteps today, boolean todayLoaded, int goal,
-        HealthConnectSyncState sync, DailySteps bestDay, Long lifetimeSteps, DayDetailUiState detail) {
+record HomeUiState(
+        LocalDate date,
+        WeeklySteps week,
+        DailySteps today,
+        boolean todayLoaded,
+        int goal,
+        HealthConnectSyncState sync,
+        DailySteps bestDay,
+        Long lifetimeSteps,
+        DayDetailUiState detail) {
     boolean showHealthConnectStatus() {
-        // Loading and syncing are routine on launch. Only surface conditions worth opening Settings for.
+        // Loading and syncing are routine on launch. Only surface conditions worth opening Settings
+        // for.
         return switch (sync) {
             case Loading, Syncing, Ready -> false;
             case PermissionRequired, Unavailable, UpdateRequired, NoStepCounter, Error -> true;
@@ -252,11 +296,14 @@ record HomeUiState(LocalDate date, WeeklySteps week, DailySteps today, boolean t
         if (today != null) {
             return null;
         }
-        return sync == HealthConnectSyncState.Ready ? R.string.no_steps_today : R.string.no_step_total_today;
+        return sync == HealthConnectSyncState.Ready
+                ? R.string.no_steps_today
+                : R.string.no_step_total_today;
     }
 
     float progress() {
-        return (float) Math.max(0, Math.min(1, (today == null ? 0 : (double) today.steps()) / goal));
+        return (float)
+                Math.max(0, Math.min(1, (today == null ? 0 : (double) today.steps()) / goal));
     }
 
     boolean reachedGoal(long steps) {

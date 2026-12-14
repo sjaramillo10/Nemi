@@ -79,13 +79,16 @@ record WeekSelection(LocalDate anchor) {
     WeekSelection next(LocalDate today, DayOfWeek firstDay) {
         LocalDate next = start(today, firstDay).plusWeeks(1);
         return next.isBefore(new WeekSelection().start(today, firstDay))
-                ? new WeekSelection(next) : new WeekSelection();
+                ? new WeekSelection(next)
+                : new WeekSelection();
     }
 
     WeekRange range(LocalDate today, DayOfWeek firstDay) {
         LocalDate start = start(today, firstDay);
         LocalDate end = start.plusDays(6);
-        return new WeekRange(start, end.isAfter(today) ? today : end,
+        return new WeekRange(
+                start,
+                end.isAfter(today) ? today : end,
                 start.isBefore(new WeekSelection().start(today, firstDay)));
     }
 }

@@ -90,7 +90,12 @@ final class AppComponents {
         return label(context, value, color, size, 400, false);
     }
 
-    static TextView label(Context context, CharSequence value, int color, int size, int weight,
+    static TextView label(
+            Context context,
+            CharSequence value,
+            int color,
+            int size,
+            int weight,
             boolean centered) {
         var view = new TextView(context);
         view.setText(value);
@@ -105,7 +110,8 @@ final class AppComponents {
     }
 
     static RippleDrawable ripple(Context context, int color, int radius, Integer fill) {
-        return new RippleDrawable(ColorStateList.valueOf(withAlpha(color, 0.12f)),
+        return new RippleDrawable(
+                ColorStateList.valueOf(withAlpha(color, 0.12f)),
                 fill == null ? null : rounded(context, fill, radius),
                 rounded(context, Color.WHITE, radius));
     }
@@ -126,9 +132,10 @@ final class AppComponents {
         pad(button, 8, 4);
         button.setStateListAnimator(null);
         button.setBackground(ripple(context, colors.accent(), 8, null));
-        button.setTextColor(new ColorStateList(
-                new int[][] {{-android.R.attr.state_enabled}, {}},
-                new int[] {colors.secondary(), colors.accent()}));
+        button.setTextColor(
+                new ColorStateList(
+                        new int[][] {{-android.R.attr.state_enabled}, {}},
+                        new int[] {colors.secondary(), colors.accent()}));
         button.setOnClickListener(view -> onClick.run());
         return button;
     }
@@ -150,53 +157,64 @@ final class AppComponents {
         return view;
     }
 
-    static Button dateNavigation(Context context, int label, boolean forward, Palette colors,
-            Runnable onClick) {
+    static Button dateNavigation(
+            Context context, int label, boolean forward, Palette colors, Runnable onClick) {
         var button = action(context, "", colors, onClick);
         button.setContentDescription(context.getString(label));
-        button.setForeground(new Drawable() {
-            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            private final Path path = new Path();
+        button.setForeground(
+                new Drawable() {
+                    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    private final Path path = new Path();
 
-            {
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(dp(context, 2));
-                paint.setStrokeCap(Paint.Cap.ROUND);
-                paint.setStrokeJoin(Paint.Join.ROUND);
-            }
+                    {
+                        paint.setStyle(Paint.Style.STROKE);
+                        paint.setStrokeWidth(dp(context, 2));
+                        paint.setStrokeCap(Paint.Cap.ROUND);
+                        paint.setStrokeJoin(Paint.Join.ROUND);
+                    }
 
-            @Override public void draw(Canvas canvas) {
-                paint.setColor(button.isEnabled() ? colors.accent() : withAlpha(colors.text(), 0.38f));
-                float x = getBounds().exactCenterX();
-                float y = getBounds().exactCenterY();
-                boolean pointsRight = forward == (button.getLayoutDirection() != View.LAYOUT_DIRECTION_RTL);
-                float offset = dp(context, 2) * (pointsRight ? 1 : -1);
-                path.rewind();
-                path.moveTo(x - offset, y - dp(context, 5));
-                path.lineTo(x + offset, y);
-                path.lineTo(x - offset, y + dp(context, 5));
-                canvas.drawPath(path, paint);
-            }
+                    @Override
+                    public void draw(Canvas canvas) {
+                        paint.setColor(
+                                button.isEnabled()
+                                        ? colors.accent()
+                                        : withAlpha(colors.text(), 0.38f));
+                        float x = getBounds().exactCenterX();
+                        float y = getBounds().exactCenterY();
+                        boolean pointsRight =
+                                forward
+                                        == (button.getLayoutDirection()
+                                                != View.LAYOUT_DIRECTION_RTL);
+                        float offset = dp(context, 2) * (pointsRight ? 1 : -1);
+                        path.rewind();
+                        path.moveTo(x - offset, y - dp(context, 5));
+                        path.lineTo(x + offset, y);
+                        path.lineTo(x - offset, y + dp(context, 5));
+                        canvas.drawPath(path, paint);
+                    }
 
-            @Override public void setAlpha(int alpha) {
-                paint.setAlpha(alpha);
-            }
+                    @Override
+                    public void setAlpha(int alpha) {
+                        paint.setAlpha(alpha);
+                    }
 
-            @Override public void setColorFilter(ColorFilter colorFilter) {
-                paint.setColorFilter(colorFilter);
-            }
+                    @Override
+                    public void setColorFilter(ColorFilter colorFilter) {
+                        paint.setColorFilter(colorFilter);
+                    }
 
-            @Override @SuppressWarnings("deprecation")
-            public int getOpacity() {
-                return PixelFormat.TRANSLUCENT;
-            }
-        });
+                    @Override
+                    @SuppressWarnings("deprecation")
+                    public int getOpacity() {
+                        return PixelFormat.TRANSLUCENT;
+                    }
+                });
         button.setForegroundGravity(Gravity.FILL);
         return button;
     }
 
-    static Dialog showDialog(Context context, Palette colors, String title, View body,
-            Runnable onDismiss) {
+    static Dialog showDialog(
+            Context context, Palette colors, String title, View body, Runnable onDismiss) {
         var dialog = new Dialog(context);
         var content = column(context);
         content.setBackground(rounded(context, colors.surface(), 20));
@@ -222,7 +240,8 @@ final class AppComponents {
         dialog.show();
         var window = dialog.getWindow();
         if (window != null) {
-            int available = context.getResources().getDisplayMetrics().widthPixels - dp(context, 32);
+            int available =
+                    context.getResources().getDisplayMetrics().widthPixels - dp(context, 32);
             window.setLayout(Math.min(available, dp(context, 440)), WRAP_CONTENT);
         }
         return dialog;

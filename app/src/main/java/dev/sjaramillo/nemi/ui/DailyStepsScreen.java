@@ -25,21 +25,36 @@ final class DailyStepsScreen {
     final ScreenLayout layout;
     private DayDetailUiState previous;
 
-    DailyStepsScreen(Context context, Palette colors, LocalDate restoredDay, int restoredScroll,
-            Runnable onBack, Runnable onInfo, Runnable onPrevious, Runnable onNext) {
+    DailyStepsScreen(
+            Context context,
+            Palette colors,
+            LocalDate restoredDay,
+            int restoredScroll,
+            Runnable onBack,
+            Runnable onInfo,
+            Runnable onPrevious,
+            Runnable onNext) {
         this.context = context;
         this.colors = colors;
         scrollRestoration = new ScrollRestoration(restoredDay, restoredScroll);
         locale = context.getResources().getConfiguration().getLocales().get(0);
-        layout = new ScreenLayout(context, colors, R.string.daily_steps, R.drawable.ic_back,
-                R.string.back, true, onBack);
+        layout =
+                new ScreenLayout(
+                        context,
+                        colors,
+                        R.string.daily_steps,
+                        R.drawable.ic_back,
+                        R.string.back,
+                        true,
+                        onBack);
         layout.addEndAction(R.drawable.ic_info, R.string.about_step_totals, onInfo);
 
         var card = column(context);
         card.setBackground(rounded(context, colors.surface(), 20));
         pad(card, 16);
         var navigation = row(context);
-        navigation.addView(dateNavigation(context, R.string.previous_day, false, colors, onPrevious));
+        navigation.addView(
+                dateNavigation(context, R.string.previous_day, false, colors, onPrevious));
         date = label(context, "", colors.text(), 17, 600, true);
         date.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         weighted(navigation, date);
@@ -68,31 +83,47 @@ final class DailyStepsScreen {
 
     int scrollPositionToSave(LocalDate selectedDay) {
         return previous.date().equals(selectedDay)
-                ? scrollRestoration.positionToSave(layout.scroll.getScrollY()) : 0;
+                ? scrollRestoration.positionToSave(layout.scroll.getScrollY())
+                : 0;
     }
 
     private void renderDetails(DayDetail detail, boolean restoreAfterLayout) {
         details.removeAllViews();
         if (detail == null) {
-            var loading = label(context, context.getString(R.string.loading_daily_steps), colors.secondary());
+            var loading =
+                    label(
+                            context,
+                            context.getString(R.string.loading_daily_steps),
+                            colors.secondary());
             loading.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
             item(details, loading);
             return;
         }
         var chart = HourlyChart.create(context, detail, colors, locale);
         if (restoreAfterLayout) {
-            chart.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
-                @Override public void onLayoutChange(View view, int left, int top, int right, int bottom,
-                        int oldLeft, int oldTop, int oldRight, int oldBottom) {
-                    view.removeOnLayoutChangeListener(this);
-                    // Wait for the enclosing ScrollView to finish laying out the loaded chart.
-                    layout.scroll.post(() -> {
-                        if (view.getParent() == details && view.isAttachedToWindow()) {
-                            layout.scroll.scrollTo(0, scrollRestoration.take());
+            chart.addOnLayoutChangeListener(
+                    new View.OnLayoutChangeListener() {
+                        @Override
+                        public void onLayoutChange(
+                                View view,
+                                int left,
+                                int top,
+                                int right,
+                                int bottom,
+                                int oldLeft,
+                                int oldTop,
+                                int oldRight,
+                                int oldBottom) {
+                            view.removeOnLayoutChangeListener(this);
+                            // Wait for the enclosing ScrollView to finish laying out the loaded
+                            // chart.
+                            layout.scroll.post(() -> {
+                                if (view.getParent() == details && view.isAttachedToWindow()) {
+                                    layout.scroll.scrollTo(0, scrollRestoration.take());
+                                }
+                            });
                         }
                     });
-                }
-            });
         }
         item(details, chart);
     }

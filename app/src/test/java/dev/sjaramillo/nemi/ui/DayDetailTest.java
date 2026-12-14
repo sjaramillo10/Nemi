@@ -1,6 +1,7 @@
 package dev.sjaramillo.nemi.ui;
 
 import static org.junit.Assert.*;
+
 import dev.sjaramillo.nemi.data.HourlySteps;
 import java.math.BigInteger;
 import java.time.LocalDate;
@@ -11,7 +12,8 @@ import org.junit.Test;
 
 public class DayDetailTest {
     @Test
-    public void givenUsAndUkLocales_whenFormattingTheDateSelector_thenDateOrderIsLocalAndWeekdayIsOmitted() {
+    public void
+            givenUsAndUkLocales_whenFormattingTheDateSelector_thenDateOrderIsLocalAndWeekdayIsOmitted() {
         // Given
         var date = LocalDate.of(2026, 12, 13);
 
@@ -40,7 +42,8 @@ public class DayDetailTest {
     }
 
     @Test
-    public void givenAbsentHoursAndRecordedZero_whenShowingTheHourlyTotal_thenDistinguishesZeroFromMissing() {
+    public void
+            givenAbsentHoursAndRecordedZero_whenShowingTheHourlyTotal_thenDistinguishesZeroFromMissing() {
         // Given
         var start = OffsetDateTime.parse("2026-11-01T01:00:00-07:00");
         var hour = new HourlySteps(start, start.plusHours(1), 0, true);
@@ -58,13 +61,16 @@ public class DayDetailTest {
         assertNull(zero.rows().get(0).interval());
         assertEquals(0, zero.rows().get(1).interval().steps());
     }
+
     @Test
     public void givenRepeatedHour_whenBuildingChart_thenKeepsBothOffsetsInInstantOrder() {
         // Given
         var first = OffsetDateTime.parse("2026-11-01T01:00:00-07:00");
         var second = OffsetDateTime.parse("2026-11-01T01:00:00-08:00");
-        var intervals = List.of(new HourlySteps(first, second, 700, true),
-                new HourlySteps(second, second.plusHours(1), 500, true));
+        var intervals =
+                List.of(
+                        new HourlySteps(first, second, 700, true),
+                        new HourlySteps(second, second.plusHours(1), 500, true));
 
         // When
         var detail = new DayDetail(intervals);
@@ -77,8 +83,10 @@ public class DayDetailTest {
         assertEquals(2, rows.get(3).hour());
         assertEquals(BigInteger.valueOf(1200), detail.hourlyTotal());
     }
+
     @Test
-    public void givenRepeatedAndCrossMidnightHours_whenFormattingSpokenTime_thenIncludesOffsetAndEndDate() {
+    public void
+            givenRepeatedAndCrossMidnightHours_whenFormattingSpokenTime_thenIncludesOffsetAndEndDate() {
         // Given
         var first = OffsetDateTime.parse("2026-11-01T01:00-07:00");
         var second = OffsetDateTime.parse("2026-11-01T01:00-08:00");

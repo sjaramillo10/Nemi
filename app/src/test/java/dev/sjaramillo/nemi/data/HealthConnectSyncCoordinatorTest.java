@@ -16,13 +16,19 @@ public class HealthConnectSyncCoordinatorTest {
     private static final LocalDate DAY = LocalDate.of(2026, 9, 30);
 
     public static HealthConnectSyncCoordinator withoutPermission() {
-        return coordinator(() -> PhoneStepsDataSource.Access.PermissionRequired,
-                () -> { throw new AssertionError("Unexpected Health Connect read"); }, () -> {});
+        return coordinator(
+                () -> PhoneStepsDataSource.Access.PermissionRequired,
+                () -> {
+                    throw new AssertionError("Unexpected Health Connect read");
+                },
+                () -> {});
     }
 
     public static HealthConnectSyncCoordinator withCacheRefresh(Runnable write) {
-        return coordinator(() -> PhoneStepsDataSource.Access.Available,
-                HealthConnectSyncCoordinatorTest::completedWindow, write);
+        return coordinator(
+                () -> PhoneStepsDataSource.Access.Available,
+                HealthConnectSyncCoordinatorTest::completedWindow,
+                write);
     }
 
     @Test
@@ -40,14 +46,22 @@ public class HealthConnectSyncCoordinatorTest {
     @Test
     public void givenUnsupportedTracking_whenRefreshing_thenReportsReasonAndSkipsSynchronization() {
         // Given
-        var unsupported = Map.of(
-                PhoneStepsDataSource.Access.Unavailable, HealthConnectSyncState.Unavailable,
-                PhoneStepsDataSource.Access.UpdateRequired, HealthConnectSyncState.UpdateRequired,
-                PhoneStepsDataSource.Access.NoStepCounter, HealthConnectSyncState.NoStepCounter);
+        var unsupported =
+                Map.of(
+                        PhoneStepsDataSource.Access.Unavailable, HealthConnectSyncState.Unavailable,
+                        PhoneStepsDataSource.Access.UpdateRequired,
+                                HealthConnectSyncState.UpdateRequired,
+                        PhoneStepsDataSource.Access.NoStepCounter,
+                                HealthConnectSyncState.NoStepCounter);
 
         unsupported.forEach((access, expected) -> {
-            var coordinator = coordinator(() -> access,
-                    () -> { throw new AssertionError("Unexpected Health Connect read"); }, () -> {});
+            var coordinator =
+                    coordinator(
+                            () -> access,
+                            () -> {
+                                throw new AssertionError("Unexpected Health Connect read");
+                            },
+                            () -> {});
 
             // When
             coordinator.refresh();
@@ -61,8 +75,11 @@ public class HealthConnectSyncCoordinatorTest {
     public void givenAvailableHealthConnect_whenRefreshing_thenSyncsCacheAndBecomesReady() {
         // Given
         var synced = new AtomicBoolean();
-        var coordinator = coordinator(() -> PhoneStepsDataSource.Access.Available,
-                HealthConnectSyncCoordinatorTest::completedWindow, () -> synced.set(true));
+        var coordinator =
+                coordinator(
+                        () -> PhoneStepsDataSource.Access.Available,
+                        HealthConnectSyncCoordinatorTest::completedWindow,
+                        () -> synced.set(true));
 
         // When
         coordinator.refresh();
@@ -75,8 +92,13 @@ public class HealthConnectSyncCoordinatorTest {
     @Test
     public void givenAnAccessFailure_whenRefreshing_thenReportsAnError() {
         // Given
-        var coordinator = coordinator(() -> { throw new IllegalStateException("Access failed"); },
-                HealthConnectSyncCoordinatorTest::completedWindow, () -> {});
+        var coordinator =
+                coordinator(
+                        () -> {
+                            throw new IllegalStateException("Access failed");
+                        },
+                        HealthConnectSyncCoordinatorTest::completedWindow,
+                        () -> {});
 
         // When
         coordinator.refresh();
@@ -88,9 +110,13 @@ public class HealthConnectSyncCoordinatorTest {
     @Test
     public void givenASyncFailure_whenRefreshing_thenReportsAnError() {
         // Given
-        var coordinator = coordinator(() -> PhoneStepsDataSource.Access.Available,
-                HealthConnectSyncCoordinatorTest::completedWindow,
-                () -> { throw new IllegalStateException("Sync failed"); });
+        var coordinator =
+                coordinator(
+                        () -> PhoneStepsDataSource.Access.Available,
+                        HealthConnectSyncCoordinatorTest::completedWindow,
+                        () -> {
+                            throw new IllegalStateException("Sync failed");
+                        });
 
         // When
         coordinator.refresh();
@@ -104,8 +130,11 @@ public class HealthConnectSyncCoordinatorTest {
         // Given
         var pending = new CompletableFuture<HealthConnectStepCacheSynchronizer.Window>();
         var synced = new AtomicBoolean();
-        var coordinator = coordinator(() -> PhoneStepsDataSource.Access.Available,
-                () -> pending, () -> synced.set(true));
+        var coordinator =
+                coordinator(
+                        () -> PhoneStepsDataSource.Access.Available,
+                        () -> pending,
+                        () -> synced.set(true));
         coordinator.refresh();
 
         // When
@@ -119,13 +148,17 @@ public class HealthConnectSyncCoordinatorTest {
     }
 
     @Test
-    public void givenAnEarlierRefreshStillPending_whenRetryCompletes_thenItsLateResultCannotOverwriteTheCache() {
+    public void
+            givenAnEarlierRefreshStillPending_whenRetryCompletes_thenItsLateResultCannotOverwriteTheCache() {
         // Given
         var old = new CompletableFuture<HealthConnectStepCacheSynchronizer.Window>();
         var pending = new java.util.ArrayDeque<>(java.util.List.of(old, completedWindow()));
         var writes = new java.util.concurrent.atomic.AtomicInteger();
-        var coordinator = coordinator(() -> PhoneStepsDataSource.Access.Available,
-                pending::remove, writes::incrementAndGet);
+        var coordinator =
+                coordinator(
+                        () -> PhoneStepsDataSource.Access.Available,
+                        pending::remove,
+                        writes::incrementAndGet);
         coordinator.refresh();
 
         // When
@@ -142,11 +175,16 @@ public class HealthConnectSyncCoordinatorTest {
         // Given
         var synced = new AtomicBoolean();
         var cancel = new java.util.concurrent.atomic.AtomicReference<Runnable>();
-        var coordinator = new HealthConnectSyncCoordinator(() -> PhoneStepsDataSource.Access.Available,
-                HealthConnectSyncCoordinatorTest::completedWindow, (window, gate) -> {
-                    cancel.get().run();
-                    assertFalse(gate.commit(() -> synced.set(true)));
-                }, Runnable::run, Runnable::run);
+        var coordinator =
+                new HealthConnectSyncCoordinator(
+                        () -> PhoneStepsDataSource.Access.Available,
+                        HealthConnectSyncCoordinatorTest::completedWindow,
+                        (window, gate) -> {
+                            cancel.get().run();
+                            assertFalse(gate.commit(() -> synced.set(true)));
+                        },
+                        Runnable::run,
+                        Runnable::run);
         cancel.set(coordinator::cancel);
 
         // When
@@ -159,12 +197,15 @@ public class HealthConnectSyncCoordinatorTest {
 
     private static CompletableFuture<HealthConnectStepCacheSynchronizer.Window> completedWindow() {
         return CompletableFuture.completedFuture(
-                new HealthConnectStepCacheSynchronizer.Window(DAY.minusDays(29), DAY, ZoneOffset.UTC, Map.of(), java.util.List.of()));
+                new HealthConnectStepCacheSynchronizer.Window(
+                        DAY.minusDays(29), DAY, ZoneOffset.UTC, Map.of(), java.util.List.of()));
     }
 
-    private static HealthConnectSyncCoordinator coordinator(Supplier<PhoneStepsDataSource.Access> access,
-            Supplier<CompletableFuture<HealthConnectStepCacheSynchronizer.Window>> reader, Runnable write) {
-        return new HealthConnectSyncCoordinator(access, reader, (window, gate) -> gate.commit(write),
-                Runnable::run, Runnable::run);
+    private static HealthConnectSyncCoordinator coordinator(
+            Supplier<PhoneStepsDataSource.Access> access,
+            Supplier<CompletableFuture<HealthConnectStepCacheSynchronizer.Window>> reader,
+            Runnable write) {
+        return new HealthConnectSyncCoordinator(
+                access, reader, (window, gate) -> gate.commit(write), Runnable::run, Runnable::run);
     }
 }

@@ -10,17 +10,24 @@ import org.junit.Test;
 
 public class HealthConnectCopyTest {
     @Test
-    public void givenHealthConnectCard_whenReadingListing_thenSourceExplanationMatches() throws Exception {
+    public void givenHealthConnectCard_whenReadingListing_thenSourceExplanationMatches()
+            throws Exception {
         // Given
-        var strings = DocumentBuilderFactory.newInstance().newDocumentBuilder()
-                .parse(Path.of("src/main/res/values/strings.xml").toFile());
+        var strings =
+                DocumentBuilderFactory.newInstance()
+                        .newDocumentBuilder()
+                        .parse(Path.of("src/main/res/values/strings.xml").toFile());
         var xpath = XPathFactory.newInstance().newXPath();
-        String summary = xpath.evaluate("/resources/string[@name='health_connect_description']", strings);
-        String details = xpath.evaluate("/resources/string[@name='health_connect_details']", strings);
+        String summary =
+                xpath.evaluate("/resources/string[@name='health_connect_description']", strings);
+        String details =
+                xpath.evaluate("/resources/string[@name='health_connect_details']", strings);
         String sourceExplanation = details.split("\\\\n\\\\n", 2)[0];
 
         // When
-        String listing = Files.readString(Path.of("../fastlane/metadata/android/en-US/full_description.txt"));
+        String listing =
+                Files.readString(
+                        Path.of("../fastlane/metadata/android/en-US/full_description.txt"));
 
         // Then
         assertTrue(!summary.isBlank() && !sourceExplanation.isBlank());

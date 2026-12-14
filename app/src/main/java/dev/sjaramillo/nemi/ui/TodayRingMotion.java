@@ -79,13 +79,15 @@ final class TodayRingMotion {
             nextFrame = (float) frame.getAnimatedValue();
             host.invalidate();
         });
-        fill.addListener(new AnimatorListenerAdapter() {
-            @Override public void onAnimationEnd(Animator animation) {
-                if (animator == animation) {
-                    animator = null;
-                }
-            }
-        });
+        fill.addListener(
+                new AnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationEnd(Animator animation) {
+                        if (animator == animation) {
+                            animator = null;
+                        }
+                    }
+                });
         fill.start();
     }
 

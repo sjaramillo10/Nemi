@@ -7,7 +7,14 @@ final class ScreenTransition {
     private static final float PREVIEW_OFFSET = 0.035f;
     private static final float COMMIT_OFFSET = 0.085f;
 
-    enum Phase { HOME, OPENING, OPEN, SWIPING, CANCELLING, CLOSING }
+    enum Phase {
+        HOME,
+        OPENING,
+        OPEN,
+        SWIPING,
+        CANCELLING,
+        CLOSING
+    }
 
     // Offset is measured in signed screen widths, and preview controls the depth of both surfaces.
     record Frame(float offset, float preview, float opacity) {
@@ -18,14 +25,18 @@ final class ScreenTransition {
         }
 
         Frame toward(Frame target, float progress) {
-            return new Frame(offset + (target.offset - offset) * progress,
+            return new Frame(
+                    offset + (target.offset - offset) * progress,
                     preview + (target.preview - preview) * progress,
                     opacity + (target.opacity - opacity) * progress);
         }
 
         float distanceTo(Frame target) {
-            return Math.max(Math.abs(offset - target.offset),
-                    Math.max(Math.abs(preview - target.preview), Math.abs(opacity - target.opacity)));
+            return Math.max(
+                    Math.abs(offset - target.offset),
+                    Math.max(
+                            Math.abs(preview - target.preview),
+                            Math.abs(opacity - target.opacity)));
         }
     }
 
@@ -110,7 +121,8 @@ final class ScreenTransition {
         if (phase != Phase.CLOSING) {
             return Frame.REST;
         }
-        return gestureCommit ? new Frame(swipeDirection * COMMIT_OFFSET, 1f, 0f)
+        return gestureCommit
+                ? new Frame(swipeDirection * COMMIT_OFFSET, 1f, 0f)
                 : new Frame(swipeDirection, 0f, 1f);
     }
 

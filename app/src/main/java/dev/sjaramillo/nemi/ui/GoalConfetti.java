@@ -24,24 +24,38 @@ final class GoalConfetti extends Drawable {
     private float fraction;
     private int alpha = 255;
 
-    GoalConfetti(View screen, float centerX, float centerY, int cardWidth, int cardHeight,
+    GoalConfetti(
+            View screen,
+            float centerX,
+            float centerY,
+            int cardWidth,
+            int cardHeight,
             Palette colors) {
         this.screen = screen;
         setBounds(0, 0, screen.getWidth(), screen.getHeight());
         float density = screen.getResources().getDisplayMetrics().density;
-        burst = launch(centerX, centerY, cardWidth, cardHeight, screen.getHeight(), density,
-                new int[] {colors.accent(), colors.bar(), 0xFFD99A39, 0xFFE17E79});
+        burst =
+                launch(
+                        centerX,
+                        centerY,
+                        cardWidth,
+                        cardHeight,
+                        screen.getHeight(),
+                        density,
+                        new int[] {colors.accent(), colors.bar(), 0xFFD99A39, 0xFFE17E79});
         animator.setDuration(DURATION_MS);
         animator.setInterpolator(new LinearInterpolator());
         animator.addUpdateListener(frame -> {
             fraction = (float) frame.getAnimatedValue();
             invalidateSelf();
         });
-        animator.addListener(new AnimatorListenerAdapter() {
-            @Override public void onAnimationEnd(Animator animation) {
-                screen.getOverlay().remove(GoalConfetti.this);
-            }
-        });
+        animator.addListener(
+                new AnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationEnd(Animator animation) {
+                        screen.getOverlay().remove(GoalConfetti.this);
+                    }
+                });
     }
 
     void start() {
@@ -53,7 +67,8 @@ final class GoalConfetti extends Drawable {
         animator.cancel();
     }
 
-    @Override public void draw(Canvas canvas) {
+    @Override
+    public void draw(Canvas canvas) {
         int checkpoint = canvas.save();
         var bounds = getBounds();
         canvas.clipRect(bounds);
@@ -64,7 +79,8 @@ final class GoalConfetti extends Drawable {
                 continue;
             }
             float size = particle.size();
-            float x = Math.max(size, Math.min(burst.xAt(particle, fraction), bounds.width() - size));
+            float x =
+                    Math.max(size, Math.min(burst.xAt(particle, fraction), bounds.width() - size));
             paint.setColor(particle.color());
             paint.setAlpha(Math.round(alpha * Math.min(1f, fraction * 28f)));
             if (index % 3 == 0) {
@@ -79,23 +95,31 @@ final class GoalConfetti extends Drawable {
         canvas.restoreToCount(checkpoint);
     }
 
-    @Override public void setAlpha(int value) {
+    @Override
+    public void setAlpha(int value) {
         alpha = value;
         invalidateSelf();
     }
 
-    @Override public void setColorFilter(ColorFilter filter) {
+    @Override
+    public void setColorFilter(ColorFilter filter) {
         paint.setColorFilter(filter);
         invalidateSelf();
     }
 
-    @Override @SuppressWarnings("deprecation")
+    @Override
+    @SuppressWarnings("deprecation")
     public int getOpacity() {
         return PixelFormat.TRANSLUCENT;
     }
 
-    static Burst launch(float centerX, float centerY, float cardWidth, float cardHeight,
-            float screenBottom, float density,
+    static Burst launch(
+            float centerX,
+            float centerY,
+            float cardWidth,
+            float cardHeight,
+            float screenBottom,
+            float density,
             int[] colors) {
         var random = new Random(0);
         var particles = new Particle[PARTICLE_COUNT];
@@ -106,8 +130,13 @@ final class GoalConfetti extends Drawable {
             float travelX = (float) Math.cos(angle) * cardWidth * 0.46f * speed;
             float velocityY = (float) Math.sin(angle) * cardHeight * 3f * speed;
             strongestUpwardVelocity = Math.max(strongestUpwardVelocity, -velocityY);
-            particles[index] = new Particle(travelX, velocityY, density * (3f + random.nextFloat() * 2f),
-                    120 + random.nextInt(240), colors[index % colors.length]);
+            particles[index] =
+                    new Particle(
+                            travelX,
+                            velocityY,
+                            density * (3f + random.nextFloat() * 2f),
+                            120 + random.nextInt(240),
+                            colors[index % colors.length]);
         }
         // With time normalized to one, this drop carries even the highest piece past the bottom.
         float gravity = screenBottom - centerY + strongestUpwardVelocity + density * 8f;
