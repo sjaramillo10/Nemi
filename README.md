@@ -73,6 +73,10 @@ SDK installation. Run this from the repository root:
 ./gradlew :app:assembleDebug
 ```
 
+Run `./gradlew spotlessApply` from the repository root to format production and
+test Java sources with Google Java Format in AOSP style. CI checks formatting
+with `./gradlew spotlessCheck`.
+
 See [AGENTS.md](AGENTS.md) for verification and device deployment.
 See the [release guide](docs/releasing.md) for release signing and publication.
 
