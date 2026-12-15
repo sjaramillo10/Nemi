@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- Swipe the Weekly Rhythm chart or the hourly chart to browse dates. Charts
+  follow your finger, snap into place, and fill their bars after the slide.
+
 ## 0.2.0 — 2026-12-13
 
 ### Added

@@ -5,7 +5,6 @@ import static dev.sjaramillo.nemi.ui.AppComponents.*;
 import android.content.Context;
 import android.view.View;
 import android.widget.Button;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import dev.sjaramillo.nemi.R;
 import java.time.LocalDate;
@@ -20,7 +19,7 @@ final class DailyStepsScreen {
     private final Locale locale;
     private final TextView date;
     private final Button next;
-    private final LinearLayout details;
+    private final ChartPager details;
     private final ScrollRestoration scrollRestoration;
     final ScreenLayout layout;
     private DayDetailUiState previous;
@@ -52,17 +51,28 @@ final class DailyStepsScreen {
         var card = column(context);
         card.setBackground(rounded(context, colors.surface(), 20));
         pad(card, 16);
+        details =
+                new ChartPager(
+                        card,
+                        direction ->
+                                HourlyChart.preview(
+                                        context,
+                                        previous.date().plusDays(direction),
+                                        colors,
+                                        locale),
+                        onPrevious,
+                        onNext);
         var navigation = row(context);
         navigation.addView(
-                dateNavigation(context, R.string.previous_day, false, colors, onPrevious));
+                dateNavigation(
+                        context, R.string.previous_day, false, colors, () -> details.navigate(-1)));
         date = label(context, "", colors.text(), 17, 600, true);
         date.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         weighted(navigation, date);
-        next = dateNavigation(context, R.string.next_day, true, colors, onNext);
+        next = dateNavigation(context, R.string.next_day, true, colors, () -> details.navigate(1));
         navigation.addView(next);
         item(card, navigation);
 
-        details = column(context);
         item(card, details, 12);
         item(layout.content, card);
     }
@@ -76,7 +86,7 @@ final class DailyStepsScreen {
         next.setEnabled(state.canGoNext());
         boolean restoreAfterLayout = scrollRestoration.onBind(state);
         if (dayChanged || !Objects.equals(previous.detail(), state.detail())) {
-            renderDetails(state.detail(), restoreAfterLayout);
+            renderDetails(state, restoreAfterLayout);
         }
         previous = state;
     }
@@ -87,45 +97,50 @@ final class DailyStepsScreen {
                 : 0;
     }
 
-    private void renderDetails(DayDetail detail, boolean restoreAfterLayout) {
-        details.removeAllViews();
-        if (detail == null) {
+    private void renderDetails(DayDetailUiState state, boolean restoreAfterLayout) {
+        if (state.detail() == null) {
+            if (details.isWaitingFor(state.date())) return;
             var loading =
                     label(
                             context,
                             context.getString(R.string.loading_daily_steps),
                             colors.secondary());
             loading.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-            item(details, loading);
+            details.setPage(
+                    new ChartPager.Page(state.date(), loading, null, new ChartBars()),
+                    state.canGoNext());
             return;
         }
-        var chart = HourlyChart.create(context, detail, colors, locale);
+        var page = HourlyChart.create(context, state.date(), state.detail(), colors, locale);
         if (restoreAfterLayout) {
-            chart.addOnLayoutChangeListener(
-                    new View.OnLayoutChangeListener() {
-                        @Override
-                        public void onLayoutChange(
-                                View view,
-                                int left,
-                                int top,
-                                int right,
-                                int bottom,
-                                int oldLeft,
-                                int oldTop,
-                                int oldRight,
-                                int oldBottom) {
-                            view.removeOnLayoutChangeListener(this);
-                            // Wait for the enclosing ScrollView to finish laying out the loaded
-                            // chart.
-                            layout.scroll.post(() -> {
-                                if (view.getParent() == details && view.isAttachedToWindow()) {
-                                    layout.scroll.scrollTo(0, scrollRestoration.take());
+            page.view()
+                    .addOnLayoutChangeListener(
+                            new View.OnLayoutChangeListener() {
+                                @Override
+                                public void onLayoutChange(
+                                        View view,
+                                        int left,
+                                        int top,
+                                        int right,
+                                        int bottom,
+                                        int oldLeft,
+                                        int oldTop,
+                                        int oldRight,
+                                        int oldBottom) {
+                                    view.removeOnLayoutChangeListener(this);
+                                    // Wait for the enclosing ScrollView to finish laying out the
+                                    // loaded
+                                    // chart.
+                                    layout.scroll.post(() -> {
+                                        if (view.getParent() == details
+                                                && view.isAttachedToWindow()) {
+                                            layout.scroll.scrollTo(0, scrollRestoration.take());
+                                        }
+                                    });
                                 }
                             });
-                        }
-                    });
         }
-        item(details, chart);
+        details.setPage(page, state.canGoNext());
     }
 
     static String dateLabel(LocalDate day, Locale locale) {

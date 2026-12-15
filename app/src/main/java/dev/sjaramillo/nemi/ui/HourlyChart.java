@@ -12,23 +12,29 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import dev.sjaramillo.nemi.R;
 import java.text.NumberFormat;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.FormatStyle;
 import java.time.format.TextStyle;
+import java.util.List;
 import java.util.Locale;
 
 final class HourlyChart {
     private HourlyChart() {}
 
-    static View create(Context context, DayDetail detail, Palette colors, Locale locale) {
+    static ChartPager.Page create(
+            Context context, LocalDate date, DayDetail detail, Palette colors, Locale locale) {
         var content = column(context);
         var numbers = NumberFormat.getIntegerInstance(locale);
         String missing = context.getString(R.string.missing_hour_value);
+        var progress = new ChartBars();
+        View graph = null;
         if (!detail.hours().isEmpty()) {
-            item(content, table(context, detail, colors, locale, numbers, missing));
+            graph = table(context, detail, colors, locale, numbers, missing, progress);
+            item(content, graph);
         }
         var total = detail.hourlyTotal();
         String value = total == null ? missing : numbers.format(total);
@@ -73,7 +79,21 @@ final class HourlyChart {
                         colors.secondary(),
                         12),
                 4);
-        return content;
+        return new ChartPager.Page(date, content, graph, progress);
+    }
+
+    static ChartPager.Page preview(Context context, LocalDate date, Palette colors, Locale locale) {
+        var progress = new ChartBars();
+        var graph =
+                table(
+                        context,
+                        new DayDetail(List.of()),
+                        colors,
+                        locale,
+                        NumberFormat.getIntegerInstance(locale),
+                        context.getString(R.string.missing_hour_value),
+                        progress);
+        return new ChartPager.Page(date, graph, null, progress);
     }
 
     private static View table(
@@ -82,7 +102,8 @@ final class HourlyChart {
             Palette colors,
             Locale locale,
             NumberFormat numbers,
-            String missing) {
+            String missing,
+            ChartBars progress) {
         var content = column(context);
         var clock = DateTimeFormatter.ofPattern("HH:mm", locale);
         long maximum = 0;
@@ -117,7 +138,7 @@ final class HourlyChart {
             line.addView(tick);
             timeWidth = Math.max(timeWidth, textWidth(tick));
             Long steps = interval == null ? null : interval.steps();
-            var bar = new Bar(context, colors, steps, maximum);
+            var bar = new Bar(context, colors, steps, maximum, progress);
             line.addView(bar, new LinearLayout.LayoutParams(0, dp(context, 22), 1));
             String value = steps == null ? missing : numbers.format(steps);
             var count =
@@ -199,12 +220,15 @@ final class HourlyChart {
         private final Palette colors;
         private final Long steps;
         private final long maximum;
+        private final ChartBars progress;
 
-        Bar(Context context, Palette colors, Long steps, long maximum) {
+        Bar(Context context, Palette colors, Long steps, long maximum, ChartBars progress) {
             super(context);
             this.colors = colors;
             this.steps = steps;
             this.maximum = maximum;
+            this.progress = progress;
+            progress.add(this);
         }
 
         @Override
@@ -216,9 +240,10 @@ final class HourlyChart {
                 float x = (getWidth() - 1) * i / 4f;
                 canvas.drawLine(x, 0, x, getHeight(), paint);
             }
-            if (steps == null || steps == 0) return;
+            if (steps == null || steps == 0 || progress.fraction() == 0) return;
             paint.setColor(colors.bar());
-            float width = (float) (getWidth() * (steps.doubleValue() / maximum));
+            float width =
+                    (float) (getWidth() * (steps.doubleValue() / maximum)) * progress.fraction();
             canvas.drawRoundRect(
                     0, middle - radius, Math.max(1, width), middle + radius, radius, radius, paint);
         }
