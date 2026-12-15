@@ -49,8 +49,11 @@ final class ChartPager extends FrameLayout {
         setWillNotDraw(false);
     }
 
-    void setPage(Page page, boolean canGoNext) {
+    void setCanGoNext(boolean canGoNext) {
         this.canGoNext = canGoNext;
+    }
+
+    void setPage(Page page) {
         if (dragging || settle != null) {
             deferred = page;
             return;
@@ -215,7 +218,7 @@ final class ChartPager extends FrameLayout {
     private void releaseEdge() {
         dragging = false;
         endEdge.onRelease();
-        if (deferred != null) setPage(deferred, canGoNext);
+        if (deferred != null) setPage(deferred);
         deferred = null;
         invalidate();
     }
@@ -293,7 +296,7 @@ final class ChartPager extends FrameLayout {
             position(0);
             removeView(incoming.view());
             incoming = null;
-            if (deferred != null) setPage(deferred, canGoNext);
+            if (deferred != null) setPage(deferred);
             deferred = null;
             return;
         }

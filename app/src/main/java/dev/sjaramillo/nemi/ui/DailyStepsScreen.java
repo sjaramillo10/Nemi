@@ -84,6 +84,7 @@ final class DailyStepsScreen {
             layout.scroll.scrollTo(0, 0);
         }
         next.setEnabled(state.canGoNext());
+        details.setCanGoNext(state.canGoNext());
         boolean restoreAfterLayout = scrollRestoration.onBind(state);
         if (dayChanged || !Objects.equals(previous.detail(), state.detail())) {
             renderDetails(state, restoreAfterLayout);
@@ -106,9 +107,7 @@ final class DailyStepsScreen {
                             context.getString(R.string.loading_daily_steps),
                             colors.secondary());
             loading.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-            details.setPage(
-                    new ChartPager.Page(state.date(), loading, null, new ChartBars()),
-                    state.canGoNext());
+            details.setPage(new ChartPager.Page(state.date(), loading, null, new ChartBars()));
             return;
         }
         var page = HourlyChart.create(context, state.date(), state.detail(), colors, locale);
@@ -140,7 +139,7 @@ final class DailyStepsScreen {
                                 }
                             });
         }
-        details.setPage(page, state.canGoNext());
+        details.setPage(page);
     }
 
     static String dateLabel(LocalDate day, Locale locale) {

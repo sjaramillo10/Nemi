@@ -197,8 +197,9 @@ final class StepCharts {
             range.setText(
                     displayWeekRange(start, start.plusDays(6), state.date().getYear(), locale));
             next.setEnabled(week.range().canGoNext());
+            pager.setCanGoNext(week.range().canGoNext());
             empty.setVisibility(week.isEmpty() ? View.VISIBLE : View.GONE);
-            pager.setPage(plot(week, onDay), week.range().canGoNext());
+            pager.setPage(plot(week, onDay));
 
             var numbers = NumberFormat.getIntegerInstance(locale);
             String unit = context.getString(R.string.steps_unit);
