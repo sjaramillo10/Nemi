@@ -42,7 +42,8 @@ public final class TodayProgressTest {
     }
 
     @Test
-    public void givenAnUpdateBehindSettings_whenSwipeCancelsAndLaterCommits_thenFillStartsAtLastSeenValue() {
+    public void
+            givenAnUpdateBehindSettings_whenSwipeCancelsAndLaterCommits_thenFillStartsAtLastSeenValue() {
         // Given
         var progress = new TodayProgress(TODAY, 0.4f);
         var navigation = new ScreenTransition(true);

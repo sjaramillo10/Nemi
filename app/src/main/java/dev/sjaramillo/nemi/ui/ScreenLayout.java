@@ -29,8 +29,14 @@ final class ScreenLayout {
     private final FrameLayout toolbar;
     private final Palette colors;
 
-    ScreenLayout(Context context, Palette colors, int title, int icon,
-            int actionLabel, boolean actionAtStart, Runnable onAction) {
+    ScreenLayout(
+            Context context,
+            Palette colors,
+            int title,
+            int icon,
+            int actionLabel,
+            boolean actionAtStart,
+            Runnable onAction) {
         this.colors = colors;
         content = column(context);
         pad(content, 16);
@@ -43,37 +49,47 @@ final class ScreenLayout {
         toolbar.setMinimumHeight(dp(context, 56));
         var heading = label(context, context.getString(title), colors.text(), 24, 600, true);
         heading.setAccessibilityHeading(true);
-        var headingParams = new FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER);
+        var headingParams =
+                new FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER);
         headingParams.setMarginStart(dp(context, 48));
         headingParams.setMarginEnd(dp(context, 48));
         toolbar.addView(heading, headingParams);
 
-        action = addAction(icon, actionLabel, actionAtStart ? Gravity.START : Gravity.END, onAction);
+        action =
+                addAction(icon, actionLabel, actionAtStart ? Gravity.START : Gravity.END, onAction);
 
-        root = new FrameLayout(context) {
-            @Override protected void onMeasure(int widthSpec, int heightSpec) {
-                measureChildWithMargins(toolbar, widthSpec, 0, heightSpec, 0);
-                if (scroll.getPaddingTop() != toolbar.getMeasuredHeight()) {
-                    scroll.setPadding(scroll.getPaddingLeft(), toolbar.getMeasuredHeight(),
-                            scroll.getPaddingRight(), scroll.getPaddingBottom());
-                }
-                super.onMeasure(widthSpec, heightSpec);
-            }
+        root =
+                new FrameLayout(context) {
+                    @Override
+                    protected void onMeasure(int widthSpec, int heightSpec) {
+                        measureChildWithMargins(toolbar, widthSpec, 0, heightSpec, 0);
+                        if (scroll.getPaddingTop() != toolbar.getMeasuredHeight()) {
+                            scroll.setPadding(
+                                    scroll.getPaddingLeft(),
+                                    toolbar.getMeasuredHeight(),
+                                    scroll.getPaddingRight(),
+                                    scroll.getPaddingBottom());
+                        }
+                        super.onMeasure(widthSpec, heightSpec);
+                    }
 
-            @Override public void onDescendantInvalidated(View child, View target) {
-                super.onDescendantInvalidated(child, target);
-                if (child == scroll) {
-                    toolbar.invalidate();
-                }
-            }
-        };
+                    @Override
+                    public void onDescendantInvalidated(View child, View target) {
+                        super.onDescendantInvalidated(child, target);
+                        if (child == scroll) {
+                            toolbar.invalidate();
+                        }
+                    }
+                };
         root.setBackgroundColor(colors.background());
         root.setAccessibilityPaneTitle(context.getString(title));
         root.addView(scroll, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         root.addView(toolbar, new FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
         scroll.setOnScrollChangeListener((view, x, y, oldX, oldY) -> toolbar.invalidate());
         root.setOnApplyWindowInsetsListener((view, insets) -> {
-            var safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            var safe =
+                    insets.getInsets(
+                            WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
             int gutter = dp(context, 16);
             toolbar.setMinimumHeight(safe.top + dp(context, 56));
             toolbar.setPadding(safe.left + gutter, safe.top, safe.right + gutter, 0);
@@ -95,8 +111,10 @@ final class ScreenLayout {
         button.setBackground(ripple(context, colors.accent(), 24, null));
         pad(button, 12);
         button.setOnClickListener(view -> onAction.run());
-        toolbar.addView(button, new FrameLayout.LayoutParams(dp(context, 48), dp(context, 48),
-                Gravity.CENTER_VERTICAL | gravity));
+        toolbar.addView(
+                button,
+                new FrameLayout.LayoutParams(
+                        dp(context, 48), dp(context, 48), Gravity.CENTER_VERTICAL | gravity));
         return button;
     }
 
@@ -114,8 +132,8 @@ final class ScreenLayout {
         root.cancelPendingInputEvents();
     }
 
-    static int scrollDeltaForPinnedHeader(int targetTop, int targetBottom, int viewportTop,
-            int viewportBottom) {
+    static int scrollDeltaForPinnedHeader(
+            int targetTop, int targetBottom, int viewportTop, int viewportBottom) {
         boolean oversized = targetBottom - targetTop > viewportBottom - viewportTop;
         if (targetBottom > viewportBottom && targetTop > viewportTop) {
             return oversized ? targetTop - viewportTop : targetBottom - viewportBottom;
@@ -131,8 +149,12 @@ final class ScreenLayout {
             super(context);
         }
 
-        @Override protected int computeScrollDeltaToGetChildRectOnScreen(Rect rect) {
-            return scrollDeltaForPinnedHeader(rect.top, rect.bottom, getScrollY() + getPaddingTop(),
+        @Override
+        protected int computeScrollDeltaToGetChildRectOnScreen(Rect rect) {
+            return scrollDeltaForPinnedHeader(
+                    rect.top,
+                    rect.bottom,
+                    getScrollY() + getPaddingTop(),
                     getScrollY() + getHeight() - getPaddingBottom());
         }
     }
@@ -153,11 +175,13 @@ final class ScreenLayout {
             overscan = dp(context, 42);
             tint = withAlpha(colors.background(), 0.50f);
             float radius = dp(context, 14);
-            backdrop.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
+            backdrop.setRenderEffect(
+                    RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
             setWillNotDraw(false);
         }
 
-        @Override protected void onDraw(Canvas canvas) {
+        @Override
+        protected void onDraw(Canvas canvas) {
             if (canvas.isHardwareAccelerated() && getWidth() > 0 && getHeight() > 0) {
                 // Include the area below the toolbar in the blur.
                 backdrop.setPosition(0, 0, getWidth(), getHeight() + overscan);
@@ -177,11 +201,13 @@ final class ScreenLayout {
             canvas.drawColor(tint);
         }
 
-        @Override public boolean onTouchEvent(MotionEvent event) {
+        @Override
+        public boolean onTouchEvent(MotionEvent event) {
             return true;
         }
 
-        @Override protected void onDetachedFromWindow() {
+        @Override
+        protected void onDetachedFromWindow() {
             backdrop.discardDisplayList();
             super.onDetachedFromWindow();
         }

@@ -28,8 +28,8 @@ final class BackupWork {
         closed = true;
     }
 
-    private <T> CompletableFuture<String> transfer(Executor reader, Callable<T> read,
-            Executor writer, BackupWrite<T> write) {
+    private <T> CompletableFuture<String> transfer(
+            Executor reader, Callable<T> read, Executor writer, BackupWrite<T> write) {
         return CompletableFuture.supplyAsync(() -> runIfOpen(read), reader)
                 .thenApplyAsync(value -> runIfOpen(() -> write.run(value)), writer);
     }

@@ -50,15 +50,30 @@ final class SettingsScreen {
     private SettingsUiState previous;
     private boolean acceptingActions = true;
 
-    SettingsScreen(Context context, Palette colors, Runnable onBack, Runnable onConnect,
-            Runnable onRetry, IntConsumer onAdjustGoal, Consumer<AppTheme> onSetTheme,
-            Runnable onImport, Runnable onExport, Runnable onDismissFileMessage) {
+    SettingsScreen(
+            Context context,
+            Palette colors,
+            Runnable onBack,
+            Runnable onConnect,
+            Runnable onRetry,
+            IntConsumer onAdjustGoal,
+            Consumer<AppTheme> onSetTheme,
+            Runnable onImport,
+            Runnable onExport,
+            Runnable onDismissFileMessage) {
         this.context = context;
         this.colors = colors;
         this.onConnect = () -> runAction(onConnect);
         this.onRetry = () -> runAction(onRetry);
-        screen = new ScreenLayout(context, colors, R.string.settings_title, R.drawable.ic_back,
-                R.string.back, true, onBack);
+        screen =
+                new ScreenLayout(
+                        context,
+                        colors,
+                        R.string.settings_title,
+                        R.drawable.ic_back,
+                        R.string.back,
+                        true,
+                        onBack);
         goal = label(context, "", colors.text(), 24, 600, true);
         decrease = goalButton(-100, onAdjustGoal);
         increase = goalButton(100, onAdjustGoal);
@@ -69,8 +84,12 @@ final class SettingsScreen {
         liveRegion(working);
         result = label(context, "", colors.text());
         liveRegion(result);
-        dismiss = action(context, context.getString(R.string.dismiss_result), colors,
-                () -> runAction(onDismissFileMessage));
+        dismiss =
+                action(
+                        context,
+                        context.getString(R.string.dismiss_result),
+                        colors,
+                        () -> runAction(onDismissFileMessage));
         version = label(context, "", colors.secondary(), 13, 400, true);
 
         var goalCard = card(context, R.string.daily_step_goal, colors);
@@ -82,7 +101,15 @@ final class SettingsScreen {
         liveRegion(goalLabels);
         pad(goalLabels, 8, 0);
         item(goalLabels, goal);
-        item(goalLabels, label(context, context.getString(R.string.steps_per_day), colors.secondary(), 14, 400, true));
+        item(
+                goalLabels,
+                label(
+                        context,
+                        context.getString(R.string.steps_per_day),
+                        colors.secondary(),
+                        14,
+                        400,
+                        true));
         weighted(goalRow, goalLabels);
         goalRow.addView(increase);
         item(goalCard, goalRow);
@@ -92,7 +119,9 @@ final class SettingsScreen {
         var group = new RadioGroup(context);
         for (AppTheme theme : AppTheme.values()) {
             if (!themeOptions.isEmpty()) {
-                group.addView(divider(context, colors), new RadioGroup.LayoutParams(MATCH_PARENT, dp(context, 1)));
+                group.addView(
+                        divider(context, colors),
+                        new RadioGroup.LayoutParams(MATCH_PARENT, dp(context, 1)));
             }
             var button = themeOption(theme, onSetTheme);
             themeOptions.put(theme, button);
@@ -102,7 +131,13 @@ final class SettingsScreen {
         item(screen.content, appearance, 16);
 
         healthCard = card(context, R.string.health_connect, colors);
-        item(healthCard, label(context, context.getString(R.string.health_connect_description), colors.secondary(), 14));
+        item(
+                healthCard,
+                label(
+                        context,
+                        context.getString(R.string.health_connect_description),
+                        colors.secondary(),
+                        14));
         item(healthCard, healthStatus, 12);
         addHealthDetails();
         item(screen.content, healthCard, 16);
@@ -118,8 +153,14 @@ final class SettingsScreen {
 
         var about = card(context, R.string.about, colors);
         item(about, version);
-        var text = label(context, Html.fromHtml(context.getString(R.string.about_text),
-                Html.FROM_HTML_MODE_COMPACT), colors.text(), 14);
+        var text =
+                label(
+                        context,
+                        Html.fromHtml(
+                                context.getString(R.string.about_text),
+                                Html.FROM_HTML_MODE_COMPACT),
+                        colors.text(),
+                        14);
         text.setMovementMethod(LinkMovementMethod.getInstance());
         text.setLinkTextColor(colors.accent());
         item(about, text, 16);
@@ -202,13 +243,23 @@ final class SettingsScreen {
             if (scroll.isLaidOut() && !scroll.isLayoutRequested()) {
                 scrollToHealthConnect();
             } else {
-                scroll.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
-                    @Override public void onLayoutChange(View view, int left, int top, int right,
-                            int bottom, int oldLeft, int oldTop, int oldRight, int oldBottom) {
-                        view.removeOnLayoutChangeListener(this);
-                        scrollToHealthConnect();
-                    }
-                });
+                scroll.addOnLayoutChangeListener(
+                        new View.OnLayoutChangeListener() {
+                            @Override
+                            public void onLayoutChange(
+                                    View view,
+                                    int left,
+                                    int top,
+                                    int right,
+                                    int bottom,
+                                    int oldLeft,
+                                    int oldTop,
+                                    int oldRight,
+                                    int oldBottom) {
+                                view.removeOnLayoutChangeListener(this);
+                                scrollToHealthConnect();
+                            }
+                        });
             }
         });
     }
@@ -221,8 +272,19 @@ final class SettingsScreen {
 
     private void addHealthDetails() {
         var details = column(context);
-        item(details, label(context, context.getString(R.string.health_connect_details), colors.secondary(), 14));
-        item(details, link(R.string.learn_health_connect, "https://support.google.com/android/answer/16786157", "↗"));
+        item(
+                details,
+                label(
+                        context,
+                        context.getString(R.string.health_connect_details),
+                        colors.secondary(),
+                        14));
+        item(
+                details,
+                link(
+                        R.string.learn_health_connect,
+                        "https://support.google.com/android/answer/16786157",
+                        "↗"));
         details.setVisibility(View.GONE);
 
         var toggle = new ToggleButton(context);
@@ -242,7 +304,9 @@ final class SettingsScreen {
         pad(toggle, 0, 8);
         toggle.setOnCheckedChangeListener((button, expanded) -> {
             details.setVisibility(expanded ? View.VISIBLE : View.GONE);
-            button.setStateDescription(context.getString(expanded ? R.string.details_expanded : R.string.details_collapsed));
+            button.setStateDescription(
+                    context.getString(
+                            expanded ? R.string.details_expanded : R.string.details_collapsed));
         });
         item(healthCard, toggle);
         item(healthCard, details);
@@ -258,25 +322,47 @@ final class SettingsScreen {
         row.setBackground(rounded(context, colors.background(), 16));
         pad(row, 12);
         var dot = new View(context);
-        dot.setBackground(rounded(context, connected ? colors.accent() : withAlpha(colors.text(), 0.55f), 4));
+        dot.setBackground(
+                rounded(context, connected ? colors.accent() : withAlpha(colors.text(), 0.55f), 4));
         var dotParams = new LinearLayout.LayoutParams(dp(context, 8), dp(context, 8));
         dotParams.setMarginEnd(dp(context, 8));
         row.addView(dot, dotParams);
         var labels = column(context);
-        item(labels, label(context, context.getString(R.string.health_connect_status), colors.text(), 13, 600, false));
+        item(
+                labels,
+                label(
+                        context,
+                        context.getString(R.string.health_connect_status),
+                        colors.text(),
+                        13,
+                        600,
+                        false));
         if (!showBadge) {
             item(labels, label(context, message, colors.secondary(), 13), 6);
         }
         weighted(row, labels);
         if (showBadge) {
-            var badge = label(context, message, connected ? colors.accent() : colors.text(), 13, 600, false);
-            badge.setBackground(rounded(context, connected ? colors.track() : colors.divider(), 24));
+            var badge =
+                    label(
+                            context,
+                            message,
+                            connected ? colors.accent() : colors.text(),
+                            13,
+                            600,
+                            false);
+            badge.setBackground(
+                    rounded(context, connected ? colors.track() : colors.divider(), 24));
             pad(badge, 10, 4);
             row.addView(badge);
         }
         item(healthStatus, row);
         if (status == HealthConnectSyncState.PermissionRequired) {
-            var button = action(context, context.getString(R.string.allow_steps_access), colors, onConnect);
+            var button =
+                    action(
+                            context,
+                            context.getString(R.string.allow_steps_access),
+                            colors,
+                            onConnect);
             button.setTextColor(colors.background());
             button.setBackground(ripple(context, colors.background(), 12, colors.accent()));
             button.setGravity(Gravity.CENTER);
@@ -326,13 +412,20 @@ final class SettingsScreen {
     }
 
     private Button link(int title, String url, String arrow) {
-        var button = action(context, context.getString(title) + "  " + arrow, colors, () -> runAction(() -> {
-            try {
-                context.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-            } catch (ActivityNotFoundException ignored) {
-                // A browser is optional on the device.
-            }
-        }));
+        var button =
+                action(
+                        context,
+                        context.getString(title) + "  " + arrow,
+                        colors,
+                        () ->
+                                runAction(() -> {
+                                    try {
+                                        context.startActivity(
+                                                new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                                    } catch (ActivityNotFoundException ignored) {
+                                        // A browser is optional on the device.
+                                    }
+                                }));
         button.setTextSize(14);
         pad(button, 0, 8);
         return button;
@@ -340,17 +433,28 @@ final class SettingsScreen {
 
     private Button goalButton(int amount, IntConsumer onAdjust) {
         boolean increasing = amount > 0;
-        var button = action(context, increasing ? "+" : "−", colors, () -> runAction(() -> onAdjust.accept(amount)));
-        button.setContentDescription(context.getString(
-                increasing ? R.string.increase_goal : R.string.decrease_goal, Math.abs(amount)));
+        var button =
+                action(
+                        context,
+                        increasing ? "+" : "−",
+                        colors,
+                        () -> runAction(() -> onAdjust.accept(amount)));
+        button.setContentDescription(
+                context.getString(
+                        increasing ? R.string.increase_goal : R.string.decrease_goal,
+                        Math.abs(amount)));
         button.setTextSize(24);
         button.setGravity(Gravity.CENTER);
         button.setBackground(ripple(context, colors.accent(), 24, colors.surface()));
         class Repeat implements Runnable {
             private long delay;
 
-            @Override public void run() {
-                if (acceptingActions && button.isAttachedToWindow() && button.isEnabled() && button.isPressed()) {
+            @Override
+            public void run() {
+                if (acceptingActions
+                        && button.isAttachedToWindow()
+                        && button.isEnabled()
+                        && button.isPressed()) {
                     onAdjust.accept(amount);
                     button.postDelayed(this, delay);
                     delay = nextGoalRepeatDelay(delay);

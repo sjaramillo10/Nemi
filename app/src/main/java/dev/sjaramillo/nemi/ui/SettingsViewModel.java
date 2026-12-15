@@ -29,8 +29,13 @@ public final class SettingsViewModel {
     private boolean closed;
     final State<SettingsUiState> uiState;
 
-    public SettingsViewModel(Context context, NemiPreferences preferences, StepsRepository steps,
-            HealthConnectSyncCoordinator coordinator, Executor database, Executor documents) {
+    public SettingsViewModel(
+            Context context,
+            NemiPreferences preferences,
+            StepsRepository steps,
+            HealthConnectSyncCoordinator coordinator,
+            Executor database,
+            Executor documents) {
         this.context = context;
         this.preferences = preferences;
         this.steps = steps;
@@ -55,36 +60,53 @@ public final class SettingsViewModel {
         if (!startFileOperation()) {
             return;
         }
-        finishFileOperation(backup.importFile(() -> {
-            try (var input = context.getContentResolver().openInputStream(uri)) {
-                if (input == null) {
-                    throw new IOException("Unable to open import source");
-                }
-                return StepsCsv.decode(new String(input.readAllBytes(), StandardCharsets.UTF_8));
-            }
-        }, decoded -> {
-            int restoredHours = steps.importHistory(decoded.dailySteps(), decoded.hours());
-            int conflicts = decoded.hours().size() - restoredHours;
-            String result = context.getString(R.string.entries_imported, decoded.dailySteps().size(),
-                    restoredHours, decoded.ignoredRows() + conflicts);
-            return conflicts == 0 ? result : result + " " + context.getString(R.string.overlapping_hours_skipped, conflicts);
-        }));
+        finishFileOperation(
+                backup.importFile(
+                        () -> {
+                            try (var input = context.getContentResolver().openInputStream(uri)) {
+                                if (input == null) {
+                                    throw new IOException("Unable to open import source");
+                                }
+                                return StepsCsv.decode(
+                                        new String(input.readAllBytes(), StandardCharsets.UTF_8));
+                            }
+                        },
+                        decoded -> {
+                            int restoredHours =
+                                    steps.importHistory(decoded.dailySteps(), decoded.hours());
+                            int conflicts = decoded.hours().size() - restoredHours;
+                            String result =
+                                    context.getString(
+                                            R.string.entries_imported,
+                                            decoded.dailySteps().size(),
+                                            restoredHours,
+                                            decoded.ignoredRows() + conflicts);
+                            return conflicts == 0
+                                    ? result
+                                    : result
+                                            + " "
+                                            + context.getString(
+                                                    R.string.overlapping_hours_skipped, conflicts);
+                        }));
     }
 
     void exportCsv(Uri uri) {
         if (!startFileOperation()) {
             return;
         }
-        finishFileOperation(backup.exportFile(steps::snapshot, totals -> {
-            String csv = StepsCsv.encode(totals);
-            try (var output = context.getContentResolver().openOutputStream(uri)) {
-                if (output == null) {
-                    throw new IOException("Unable to open export destination");
-                }
-                output.write(csv.getBytes(StandardCharsets.UTF_8));
-            }
-            return context.getString(R.string.data_exported);
-        }));
+        finishFileOperation(
+                backup.exportFile(
+                        steps::snapshot,
+                        totals -> {
+                            String csv = StepsCsv.encode(totals);
+                            try (var output = context.getContentResolver().openOutputStream(uri)) {
+                                if (output == null) {
+                                    throw new IOException("Unable to open export destination");
+                                }
+                                output.write(csv.getBytes(StandardCharsets.UTF_8));
+                            }
+                            return context.getString(R.string.data_exported);
+                        }));
     }
 
     void dismissFileMessage() {
@@ -110,18 +132,25 @@ public final class SettingsViewModel {
     }
 
     private void finishFileOperation(CompletableFuture<String> operation) {
-        operation.whenCompleteAsync((message, failure) -> {
-            if (closed) {
-                return;
-            }
-            if (failure != null) {
-                Throwable error = failure instanceof CompletionException ? failure.getCause() : failure;
-                String detail = error.getLocalizedMessage();
-                message = context.getString(R.string.error_file, detail == null ? "" : detail);
-            }
-            file = new FileState(false, message);
-            publish();
-        }, context.getMainExecutor());
+        operation.whenCompleteAsync(
+                (message, failure) -> {
+                    if (closed) {
+                        return;
+                    }
+                    if (failure != null) {
+                        Throwable error =
+                                failure instanceof CompletionException
+                                        ? failure.getCause()
+                                        : failure;
+                        String detail = error.getLocalizedMessage();
+                        message =
+                                context.getString(
+                                        R.string.error_file, detail == null ? "" : detail);
+                    }
+                    file = new FileState(false, message);
+                    publish();
+                },
+                context.getMainExecutor());
     }
 
     private void publish() {
@@ -129,14 +158,20 @@ public final class SettingsViewModel {
     }
 
     private SettingsUiState snapshot() {
-        return new SettingsUiState(preferences.goal.value(), preferences.theme.value(), file,
-                version, coordinator.state());
+        return new SettingsUiState(
+                preferences.goal.value(),
+                preferences.theme.value(),
+                file,
+                version,
+                coordinator.state());
     }
 
     private static String readVersion(Context context) {
         try {
-            String version = context.getPackageManager()
-                    .getPackageInfo(context.getPackageName(), 0).versionName;
+            String version =
+                    context.getPackageManager()
+                            .getPackageInfo(context.getPackageName(), 0)
+                            .versionName;
             return version == null ? "" : version;
         } catch (NameNotFoundException error) {
             throw new IllegalStateException(error);
@@ -146,5 +181,5 @@ public final class SettingsViewModel {
 
 record FileState(boolean busy, String message) {}
 
-record SettingsUiState(int goal, AppTheme theme, FileState file, String version,
-        HealthConnectSyncState sync) {}
+record SettingsUiState(
+        int goal, AppTheme theme, FileState file, String version, HealthConnectSyncState sync) {}

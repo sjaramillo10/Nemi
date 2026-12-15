@@ -1,13 +1,13 @@
 package dev.sjaramillo.nemi.data;
 
-import java.time.LocalDate;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.LinkedHashMap;
-import java.util.ArrayList;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.TreeMap;
 
@@ -31,16 +31,26 @@ public final class StepsCsv {
         var dates = new TreeMap<Long, List<String>>();
         for (var entry : history.days()) {
             if (DailySteps.isSupportedDay(entry.day())) {
-                rowsFor(dates, entry.day()).add(
-                        "day," + LocalDate.ofEpochDay(entry.day()) + ",," + Math.max(entry.steps(), 0));
+                rowsFor(dates, entry.day())
+                        .add(
+                                "day,"
+                                        + LocalDate.ofEpochDay(entry.day())
+                                        + ",,"
+                                        + Math.max(entry.steps(), 0));
             }
         }
         var format = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
         var hours = new ArrayList<>(history.hours());
         hours.sort(Comparator.comparing(hour -> hour.start().toInstant()));
         for (var hour : hours) {
-            rowsFor(dates, hour.day()).add(
-                    "hour," + format.format(hour.start()) + "," + format.format(hour.end()) + "," + hour.steps());
+            rowsFor(dates, hour.day())
+                    .add(
+                            "hour,"
+                                    + format.format(hour.start())
+                                    + ","
+                                    + format.format(hour.end())
+                                    + ","
+                                    + hour.steps());
         }
         for (var rows : dates.values()) {
             for (String row : rows) {
@@ -82,8 +92,12 @@ public final class StepsCsv {
                         var start = OffsetDateTime.parse(trim(cells[1]));
                         var end = OffsetDateTime.parse(trim(cells[2]));
                         long count = Long.parseLong(trim(cells[3]));
-                        if (start.isBefore(end) && DailySteps.isSupportedDay(start.toLocalDate().toEpochDay()) && count >= 0) {
-                            hours.put(new Interval(start.toInstant(), end.toInstant()), new HourlySteps(start, end, count, true));
+                        if (start.isBefore(end)
+                                && DailySteps.isSupportedDay(start.toLocalDate().toEpochDay())
+                                && count >= 0) {
+                            hours.put(
+                                    new Interval(start.toInstant(), end.toInstant()),
+                                    new HourlySteps(start, end, count, true));
                             continue;
                         }
                     }

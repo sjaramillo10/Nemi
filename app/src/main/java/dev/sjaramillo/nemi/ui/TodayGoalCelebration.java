@@ -14,12 +14,18 @@ final class TodayGoalCelebration {
 
     boolean atGoal(HomeUiState state, float displayed) {
         // A rollover keeps yesterday's rendered state until the asynchronous read completes.
-        return displayed == 1f && state.todayLoaded() && state.today() != null
-                && state.reachedGoal(state.today().steps()) && state.date().equals(clock.get());
+        return displayed == 1f
+                && state.todayLoaded()
+                && state.today() != null
+                && state.reachedGoal(state.today().steps())
+                && state.date().equals(clock.get());
     }
 
-    boolean shouldPlay(HomeUiState state, float displayed, boolean visible, boolean animationsEnabled) {
-        return visible && atGoal(state, displayed)
-                && preferences.presentGoalOnce(state.date()) && animationsEnabled;
+    boolean shouldPlay(
+            HomeUiState state, float displayed, boolean visible, boolean animationsEnabled) {
+        return visible
+                && atGoal(state, displayed)
+                && preferences.presentGoalOnce(state.date())
+                && animationsEnabled;
     }
 }

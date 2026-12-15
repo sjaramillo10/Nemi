@@ -7,7 +7,8 @@ import org.junit.Test;
 
 public final class GoalConfettiTest {
     @Test
-    public void givenTodayRingCenter_whenConfettiLaunches_thenPiecesSpreadFromThatCenterInEveryDirection() {
+    public void
+            givenTodayRingCenter_whenConfettiLaunches_thenPiecesSpreadFromThatCenterInEveryDirection() {
         // Given
         int centerX = 196;
         int centerY = 380;
@@ -41,12 +42,16 @@ public final class GoalConfettiTest {
 
         // When
         float time = 0.1f;
-        double horizontalSpread = Arrays.stream(burst.particles())
-                .mapToDouble(particle -> Math.abs(burst.xAt(particle, time) - centerX))
-                .max().orElseThrow();
-        double upwardSpread = Arrays.stream(burst.particles())
-                .mapToDouble(particle -> centerY - burst.yAt(particle, time))
-                .max().orElseThrow();
+        double horizontalSpread =
+                Arrays.stream(burst.particles())
+                        .mapToDouble(particle -> Math.abs(burst.xAt(particle, time) - centerX))
+                        .max()
+                        .orElseThrow();
+        double upwardSpread =
+                Arrays.stream(burst.particles())
+                        .mapToDouble(particle -> centerY - burst.yAt(particle, time))
+                        .max()
+                        .orElseThrow();
 
         // Then
         assertEquals(70, burst.particles().length);
@@ -55,7 +60,8 @@ public final class GoalConfettiTest {
     }
 
     @Test
-    public void givenAnUpwardBurst_whenGravityPullsDown_thenEvenTheHighestPiecePassesTheScreenBottom() {
+    public void
+            givenAnUpwardBurst_whenGravityPullsDown_thenEvenTheHighestPiecePassesTheScreenBottom() {
         // Given
         int centerY = 380;
         int screenBottom = 880;

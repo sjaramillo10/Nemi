@@ -28,6 +28,9 @@ jobs:
       - name: Install SQLite CLI
         run: sudo apt-get install -y sqlite3
 
+      - name: Check Java formatting
+        run: ./gradlew spotlessCheck
+
       - name: Run unit tests
         run: ./gradlew :app:testDebugUnitTest
 

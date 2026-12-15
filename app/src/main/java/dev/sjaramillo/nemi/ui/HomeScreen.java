@@ -31,23 +31,43 @@ final class HomeScreen {
     private GoalConfetti confetti;
     private HomeUiState previous;
 
-    HomeScreen(Context context, Palette colors, Consumer<Boolean> onOpenSettings,
-            Runnable onPreviousWeek, Runnable onNextWeek, Consumer<java.time.LocalDate> onDay) {
+    HomeScreen(
+            Context context,
+            Palette colors,
+            Consumer<Boolean> onOpenSettings,
+            Runnable onPreviousWeek,
+            Runnable onNextWeek,
+            Consumer<java.time.LocalDate> onDay) {
         this.onDay = onDay;
         this.context = context;
         this.colors = colors;
         this.onPreviousWeek = onPreviousWeek;
         this.onNextWeek = onNextWeek;
-        screen = new ScreenLayout(context, colors, R.string.app_name, R.drawable.ic_settings,
-                R.string.settings_title, false, () -> onOpenSettings.accept(false));
+        screen =
+                new ScreenLayout(
+                        context,
+                        colors,
+                        R.string.app_name,
+                        R.drawable.ic_settings,
+                        R.string.settings_title,
+                        false,
+                        () -> onOpenSettings.accept(false));
         today = column(context);
         week = column(context);
         stats = column(context);
-        var healthMessage = label(context, context.getString(R.string.check_health_connect_status),
-                colors.secondary(), 14);
+        var healthMessage =
+                label(
+                        context,
+                        context.getString(R.string.check_health_connect_status),
+                        colors.secondary(),
+                        14);
         healthMessage.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        healthAction = action(context, context.getString(R.string.view_health_connect_status),
-                colors, () -> onOpenSettings.accept(true));
+        healthAction =
+                action(
+                        context,
+                        context.getString(R.string.view_health_connect_status),
+                        colors,
+                        () -> onOpenSettings.accept(true));
         pad(healthAction, 0, 4);
         healthStatus = card(context, R.string.health_connect, colors);
         item(healthStatus, healthMessage);
@@ -73,8 +93,11 @@ final class HomeScreen {
     void restoreFocus(boolean fromHealthConnect) {
         if (!screen.root.isInTouchMode()) {
             var bounds = new Rect();
-            if (fromHealthConnect && healthAction.isShown() && healthAction.getGlobalVisibleRect(bounds)
-                    && bounds.top >= screen.scroll.getPaddingTop() && healthAction.requestFocus()) {
+            if (fromHealthConnect
+                    && healthAction.isShown()
+                    && healthAction.getGlobalVisibleRect(bounds)
+                    && bounds.top >= screen.scroll.getPaddingTop()
+                    && healthAction.requestFocus()) {
                 return;
             }
             screen.action.requestFocus();
@@ -82,7 +105,8 @@ final class HomeScreen {
     }
 
     boolean isRingVisible() {
-        if (ring == null || !ring.getGlobalVisibleRect(ringBounds)
+        if (ring == null
+                || !ring.getGlobalVisibleRect(ringBounds)
                 || !screen.scroll.getGlobalVisibleRect(viewport)) {
             return false;
         }
@@ -100,8 +124,14 @@ final class HomeScreen {
         var bounds = new Rect();
         ring.getDrawingRect(bounds);
         screen.root.offsetDescendantRectToMyCoords(ring, bounds);
-        confetti = new GoalConfetti(screen.root, bounds.exactCenterX(), bounds.exactCenterY(),
-                today.getWidth(), today.getHeight(), colors);
+        confetti =
+                new GoalConfetti(
+                        screen.root,
+                        bounds.exactCenterX(),
+                        bounds.exactCenterY(),
+                        today.getWidth(),
+                        today.getHeight(),
+                        colors);
         confetti.start();
     }
 
@@ -119,7 +149,9 @@ final class HomeScreen {
             return;
         }
         previous = state;
-        if (old == null || !Objects.equals(state.today(), old.today()) || state.goal() != old.goal()
+        if (old == null
+                || !Objects.equals(state.today(), old.today())
+                || state.goal() != old.goal()
                 || !Objects.equals(state.todayEmptyMessage(), old.todayEmptyMessage())) {
             today.removeAllViews();
             var chart = StepCharts.todayChart(context, state, colors, progress);
@@ -135,15 +167,23 @@ final class HomeScreen {
             today.setLayoutParams(layout);
         }
         healthStatus.setVisibility(showHealthStatus ? View.VISIBLE : View.GONE);
-        if (old == null || !state.week().equals(old.week()) || state.goal() != old.goal()
+        if (old == null
+                || !state.week().equals(old.week())
+                || state.goal() != old.goal()
                 || !state.date().equals(old.date())) {
             week.removeAllViews();
-            item(week, StepCharts.weekChart(context, state, colors, onPreviousWeek, onNextWeek, onDay));
+            item(
+                    week,
+                    StepCharts.weekChart(
+                            context, state, colors, onPreviousWeek, onNextWeek, onDay));
         }
-        if (old == null || !Objects.equals(state.bestDay(), old.bestDay())
+        if (old == null
+                || !Objects.equals(state.bestDay(), old.bestDay())
                 || !Objects.equals(state.lifetimeSteps(), old.lifetimeSteps())) {
             stats.removeAllViews();
-            item(stats, StatsSummary.create(context, state.bestDay(), state.lifetimeSteps(), colors));
+            item(
+                    stats,
+                    StatsSummary.create(context, state.bestDay(), state.lifetimeSteps(), colors));
         }
     }
 }

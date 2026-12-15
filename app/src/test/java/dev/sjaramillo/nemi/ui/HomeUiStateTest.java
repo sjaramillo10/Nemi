@@ -1,7 +1,7 @@
 package dev.sjaramillo.nemi.ui;
 
-import static dev.sjaramillo.nemi.data.HealthConnectSyncCoordinatorTest.withoutPermission;
 import static dev.sjaramillo.nemi.data.HealthConnectSyncCoordinatorTest.withCacheRefresh;
+import static dev.sjaramillo.nemi.data.HealthConnectSyncCoordinatorTest.withoutPermission;
 import static java.time.DayOfWeek.MONDAY;
 import static java.time.DayOfWeek.SUNDAY;
 import static org.junit.Assert.*;
@@ -10,8 +10,8 @@ import dev.sjaramillo.nemi.R;
 import dev.sjaramillo.nemi.data.DailySteps;
 import dev.sjaramillo.nemi.data.HealthConnectSyncCoordinator;
 import dev.sjaramillo.nemi.data.HealthConnectSyncState;
-import dev.sjaramillo.nemi.data.StepHistoryStats;
 import dev.sjaramillo.nemi.data.HourlySteps;
+import dev.sjaramillo.nemi.data.StepHistoryStats;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayDeque;
@@ -31,23 +31,37 @@ public class HomeUiStateTest {
     private static final DailySteps CURRENT = new DailySteps(TODAY.toEpochDay(), 10_000, false);
 
     @Test
-    public void givenNoSavedSteps_whenTrackingIsUnsupportedOrReady_thenTodayExplainsTheMissingTotal() {
+    public void
+            givenNoSavedSteps_whenTrackingIsUnsupportedOrReady_thenTodayExplainsTheMissingTotal() {
         // Given
-        var unsupported = List.of(HealthConnectSyncState.Unavailable, HealthConnectSyncState.UpdateRequired,
-                HealthConnectSyncState.NoStepCounter);
+        var unsupported =
+                List.of(
+                        HealthConnectSyncState.Unavailable,
+                        HealthConnectSyncState.UpdateRequired,
+                        HealthConnectSyncState.NoStepCounter);
         var ready = state(null, 10_000, HealthConnectSyncState.Ready);
         var zero = new DailySteps(TODAY.toEpochDay(), 0, true);
 
         // When
-        var unsupportedMessages = unsupported.stream()
-                .map(sync -> state(null, 10_000, sync).todayEmptyMessage()).toList();
+        var unsupportedMessages =
+                unsupported.stream()
+                        .map(sync -> state(null, 10_000, sync).todayEmptyMessage())
+                        .toList();
         var settingsMessages = unsupported.stream().map(SettingsScreen::statusMessage).toList();
 
         // Then
-        assertEquals(List.of(R.string.no_step_total_today, R.string.no_step_total_today,
-                R.string.no_step_total_today), unsupportedMessages);
-        assertEquals(List.of(R.string.health_connect_unavailable, R.string.health_connect_update_required,
-                R.string.health_connect_no_step_counter), settingsMessages);
+        assertEquals(
+                List.of(
+                        R.string.no_step_total_today,
+                        R.string.no_step_total_today,
+                        R.string.no_step_total_today),
+                unsupportedMessages);
+        assertEquals(
+                List.of(
+                        R.string.health_connect_unavailable,
+                        R.string.health_connect_update_required,
+                        R.string.health_connect_no_step_counter),
+                settingsMessages);
         assertEquals(Integer.valueOf(R.string.no_steps_today), ready.todayEmptyMessage());
         assertNull(state(zero, 10_000, HealthConnectSyncState.Unavailable).todayEmptyMessage());
     }
@@ -67,18 +81,22 @@ public class HomeUiStateTest {
     }
 
     @Test
-    public void givenAnOpenScreen_whenBackupAndRefreshCommit_thenTotalsUpdateAndSurviveAFailedRefresh() {
+    public void
+            givenAnOpenScreen_whenBackupAndRefreshCommit_thenTotalsUpdateAndSurviveAFailedRefresh() {
         // Given
         var history = new History();
         var older = new DailySteps(TODAY.minusDays(40).toEpochDay(), 1_000, true);
         var backup = new DailySteps(TODAY.minusDays(1).toEpochDay(), 5_000, true);
         var fails = new AtomicBoolean();
-        var fixture = new Fixture(history, withCacheRefresh(() -> {
-            if (fails.get()) {
-                throw new IllegalStateException("Health Connect read failed");
-            }
-            history.commit(List.of(older, backup, CURRENT));
-        }));
+        var fixture =
+                new Fixture(
+                        history,
+                        withCacheRefresh(() -> {
+                            if (fails.get()) {
+                                throw new IllegalStateException("Health Connect read failed");
+                            }
+                            history.commit(List.of(older, backup, CURRENT));
+                        }));
         fixture.home.updateFirstDayOfWeek(MONDAY);
         history.commit(List.of(older));
         assertTrue(fixture.home.uiState.value().week().isEmpty());
@@ -100,10 +118,24 @@ public class HomeUiStateTest {
         assertEquals(CURRENT, refreshed.today());
         assertEquals(CURRENT, refreshed.bestDay());
         assertEquals(Long.valueOf(16_000), refreshed.lifetimeSteps());
-        assertEquals(List.of(backup, CURRENT), refreshed.week().days().stream()
-                .map(WeekDay::total).filter(java.util.Objects::nonNull).toList());
-        assertEquals(new HomeUiState(refreshed.date(), refreshed.week(), refreshed.today(), true, refreshed.goal(),
-                HealthConnectSyncState.Error, refreshed.bestDay(), refreshed.lifetimeSteps(), null), failed);
+        assertEquals(
+                List.of(backup, CURRENT),
+                refreshed.week().days().stream()
+                        .map(WeekDay::total)
+                        .filter(java.util.Objects::nonNull)
+                        .toList());
+        assertEquals(
+                new HomeUiState(
+                        refreshed.date(),
+                        refreshed.week(),
+                        refreshed.today(),
+                        true,
+                        refreshed.goal(),
+                        HealthConnectSyncState.Error,
+                        refreshed.bestDay(),
+                        refreshed.lifetimeSteps(),
+                        null),
+                failed);
     }
 
     @Test
@@ -136,13 +168,15 @@ public class HomeUiStateTest {
         fixture.home.previousWeek();
 
         // Then
-        assertEquals(List.of(List.of(TODAY.minusWeeks(1), TODAY.minusDays(1))), fixture.history.ranges);
+        assertEquals(
+                List.of(List.of(TODAY.minusWeeks(1), TODAY.minusDays(1))), fixture.history.ranges);
         assertEquals(historyReads, fixture.history.statsReads);
         assertEquals(TODAY, fixture.home.uiState.value().date());
     }
 
     @Test
-    public void givenDailyTotals_whenBuildingLocaleWeek_thenBarsDistinguishZeroMissingAndUpcomingDays() {
+    public void
+            givenDailyTotals_whenBuildingLocaleWeek_thenBarsDistinguishZeroMissingAndUpcomingDays() {
         // Given
         var monday = TODAY.plusDays(1);
         var wednesday = monday.plusDays(2);
@@ -156,15 +190,18 @@ public class HomeUiStateTest {
         var sundayWeek = new WeekSelection().range(wednesday, SUNDAY).withEntries(entries).days();
 
         // Then
-        assertEquals(LongStream.rangeClosed(0, 6).mapToObj(monday::plusDays).toList(),
+        assertEquals(
+                LongStream.rangeClosed(0, 6).mapToObj(monday::plusDays).toList(),
                 mondayWeek.stream().map(WeekDay::date).toList());
-        assertEquals(Arrays.asList(zero, null, recorded, null, null, null, null),
+        assertEquals(
+                Arrays.asList(zero, null, recorded, null, null, null, null),
                 mondayWeek.stream().map(WeekDay::total).toList());
         assertEquals(new WeekDay(TODAY, CURRENT), sundayWeek.get(0));
     }
 
     @Test
-    public void givenSparseHistory_whenSummarizingCurrentAndPastWeeks_thenAveragesUseCalendarDays() {
+    public void
+            givenSparseHistory_whenSummarizingCurrentAndPastWeeks_thenAveragesUseCalendarDays() {
         // Given
         var monday = TODAY.plusDays(1);
         var wednesday = monday.plusDays(2);
@@ -216,7 +253,8 @@ public class HomeUiStateTest {
     }
 
     @Test
-    public void givenMissingHistoryAndRecordedZero_whenSelectingWeeks_thenOnlyMissingHistoryIsEmpty() {
+    public void
+            givenMissingHistoryAndRecordedZero_whenSelectingWeeks_thenOnlyMissingHistoryIsEmpty() {
         // Given
         var zero = new DailySteps(TODAY.toEpochDay(), 0, false);
         var current = new WeekSelection();
@@ -251,19 +289,26 @@ public class HomeUiStateTest {
     }
 
     @Test
-    public void givenHealthConnectStatuses_whenBindingHome_thenOnlyConditionsNeedingAttentionShow() {
+    public void
+            givenHealthConnectStatuses_whenBindingHome_thenOnlyConditionsNeedingAttentionShow() {
         // Given
         var statuses = HealthConnectSyncState.values();
 
         // When
-        var shown = Arrays.stream(statuses)
-                .filter(status -> state(null, 10_000, status).showHealthConnectStatus())
-                .toList();
+        var shown =
+                Arrays.stream(statuses)
+                        .filter(status -> state(null, 10_000, status).showHealthConnectStatus())
+                        .toList();
 
         // Then
-        assertEquals(List.of(HealthConnectSyncState.PermissionRequired, HealthConnectSyncState.Unavailable,
-                HealthConnectSyncState.UpdateRequired, HealthConnectSyncState.NoStepCounter,
-                HealthConnectSyncState.Error), shown);
+        assertEquals(
+                List.of(
+                        HealthConnectSyncState.PermissionRequired,
+                        HealthConnectSyncState.Unavailable,
+                        HealthConnectSyncState.UpdateRequired,
+                        HealthConnectSyncState.NoStepCounter,
+                        HealthConnectSyncState.Error),
+                shown);
     }
 
     @Test
@@ -301,7 +346,10 @@ public class HomeUiStateTest {
         int goal = 7_550;
 
         // When
-        var adjusted = Stream.of(-100, 100).map(amount -> NemiPreferences.adjustGoal(goal, amount)).toList();
+        var adjusted =
+                Stream.of(-100, 100)
+                        .map(amount -> NemiPreferences.adjustGoal(goal, amount))
+                        .toList();
 
         // Then
         assertEquals(List.of(7_450, 7_650), adjusted);
@@ -314,8 +362,10 @@ public class HomeUiStateTest {
         var upper = List.of(99_950, 100_000);
 
         // When
-        var lowerResults = lower.stream().map(goal -> NemiPreferences.adjustGoal(goal, -100)).toList();
-        var upperResults = upper.stream().map(goal -> NemiPreferences.adjustGoal(goal, 100)).toList();
+        var lowerResults =
+                lower.stream().map(goal -> NemiPreferences.adjustGoal(goal, -100)).toList();
+        var upperResults =
+                upper.stream().map(goal -> NemiPreferences.adjustGoal(goal, 100)).toList();
 
         // Then
         assertEquals(List.of(1, 1), lowerResults);
@@ -378,7 +428,8 @@ public class HomeUiStateTest {
     }
 
     @Test
-    public void givenTwoDaysWithHours_whenSelectingAndDismissing_thenFiltersHoursAndPreservesWeek() {
+    public void
+            givenTwoDaysWithHours_whenSelectingAndDismissing_thenFiltersHoursAndPreservesWeek() {
         // Given
         var fixture = new Fixture();
         fixture.home.updateFirstDayOfWeek(MONDAY);
@@ -404,7 +455,8 @@ public class HomeUiStateTest {
     }
 
     @Test
-    public void givenOlderDetailRead_whenSelectionReceivesNewHours_thenLateResultPreservesSelectedDetail() {
+    public void
+            givenOlderDetailRead_whenSelectionReceivesNewHours_thenLateResultPreservesSelectedDetail() {
         // Given
         var worker = new ArrayDeque<Runnable>();
         var main = new ArrayDeque<Runnable>();
@@ -432,14 +484,16 @@ public class HomeUiStateTest {
     }
 
     @Test
-    public void givenTodayStartsTheHomeWeek_whenBrowsingDailySteps_thenLoadsThePreviousWeekAndStopsAtToday() {
+    public void
+            givenTodayStartsTheHomeWeek_whenBrowsingDailySteps_thenLoadsThePreviousWeekAndStopsAtToday() {
         // Given
         var fixture = new Fixture();
         fixture.home.updateFirstDayOfWeek(SUNDAY);
         var yesterday = TODAY.minusDays(1);
         var start = yesterday.atStartOfDay().atOffset(ZoneOffset.UTC);
         var previousHour = new HourlySteps(start, start.plusHours(1), 800, true);
-        var currentHour = new HourlySteps(start.plusDays(1), start.plusDays(1).plusHours(1), 300, false);
+        var currentHour =
+                new HourlySteps(start.plusDays(1), start.plusDays(1).plusHours(1), 300, false);
         fixture.history.hours = List.of(previousHour, currentHour);
         fixture.history.commit(List.of(CURRENT));
         var week = fixture.home.uiState.value().week();
@@ -465,7 +519,8 @@ public class HomeUiStateTest {
     }
 
     @Test
-    public void givenPendingDailyReads_whenBrowsingQuicklyThenLeaving_thenOnlyTheActiveDateCanPublish() {
+    public void
+            givenPendingDailyReads_whenBrowsingQuicklyThenLeaving_thenOnlyTheActiveDateCanPublish() {
         // Given
         var worker = new ArrayDeque<Runnable>();
         var main = new ArrayDeque<Runnable>();
@@ -498,15 +553,18 @@ public class HomeUiStateTest {
     }
 
     private static HomeUiState state(DailySteps entry, int goal, HealthConnectSyncState sync) {
-        var week = new WeekSelection().range(TODAY, SUNDAY).withEntries(entry == null ? List.of() : List.of(entry));
+        var week =
+                new WeekSelection()
+                        .range(TODAY, SUNDAY)
+                        .withEntries(entry == null ? List.of() : List.of(entry));
         return new HomeUiState(TODAY, week, entry, true, goal, sync, null, null, null);
     }
 
     private static final class Fixture {
         final AtomicReference<LocalDate> clock = new AtomicReference<>(TODAY);
         final History history;
-        final NemiPreferences preferences = new NemiPreferences(
-                NemiPreferencesTest.inMemoryPreferences(new HashMap<>()));
+        final NemiPreferences preferences =
+                new NemiPreferences(NemiPreferencesTest.inMemoryPreferences(new HashMap<>()));
         final HomeViewModel home;
 
         Fixture() {
@@ -517,7 +575,11 @@ public class HomeUiStateTest {
             this(history, coordinator, Runnable::run, Runnable::run);
         }
 
-        Fixture(History history, HealthConnectSyncCoordinator coordinator, Executor worker, Executor main) {
+        Fixture(
+                History history,
+                HealthConnectSyncCoordinator coordinator,
+                Executor worker,
+                Executor main) {
             this.history = history;
             home = new HomeViewModel(preferences, history, coordinator, worker, main, clock::get);
         }
@@ -529,13 +591,15 @@ public class HomeUiStateTest {
         private Runnable observer;
         int statsReads;
 
-        @Override public Runnable observeChanges(Runnable listener) {
+        @Override
+        public Runnable observeChanges(Runnable listener) {
             observer = listener;
             observer.run();
             return () -> observer = null;
         }
 
-        @Override public List<DailySteps> readDays(LocalDate start, LocalDate end) {
+        @Override
+        public List<DailySteps> readDays(LocalDate start, LocalDate end) {
             ranges.add(List.of(start, end));
             return entries.stream()
                     .filter(day -> day.day() >= start.toEpochDay() && day.day() <= end.toEpochDay())
@@ -544,15 +608,22 @@ public class HomeUiStateTest {
 
         private List<HourlySteps> hours = List.of();
 
-        @Override public List<HourlySteps> readHours(LocalDate start, LocalDate end) {
-            return hours.stream().filter(hour -> hour.day() >= start.toEpochDay() && hour.day() <= end.toEpochDay())
+        @Override
+        public List<HourlySteps> readHours(LocalDate start, LocalDate end) {
+            return hours.stream()
+                    .filter(hour ->
+                            hour.day() >= start.toEpochDay() && hour.day() <= end.toEpochDay())
                     .toList();
         }
 
-        @Override public StepHistoryStats historyStats() {
+        @Override
+        public StepHistoryStats historyStats() {
             statsReads++;
-            return new StepHistoryStats(entries.stream().mapToLong(DailySteps::steps).sum(),
-                    entries.stream().max(java.util.Comparator.comparingLong(DailySteps::steps)).orElse(null));
+            return new StepHistoryStats(
+                    entries.stream().mapToLong(DailySteps::steps).sum(),
+                    entries.stream()
+                            .max(java.util.Comparator.comparingLong(DailySteps::steps))
+                            .orElse(null));
         }
 
         void commit(List<DailySteps> next) {

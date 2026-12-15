@@ -10,7 +10,8 @@ public final class NemiDatabase extends SQLiteOpenHelper {
         setWriteAheadLoggingEnabled(true);
     }
 
-    @Override public void onCreate(SQLiteDatabase database) {
+    @Override
+    public void onCreate(SQLiteDatabase database) {
         database.execSQL(StepQueries.CREATE_DAILY_STEPS);
         createHours(database);
     }
@@ -20,7 +21,8 @@ public final class NemiDatabase extends SQLiteOpenHelper {
         database.execSQL(StepQueries.INDEX_HOURS);
     }
 
-    @Override public void onUpgrade(SQLiteDatabase database, int oldVersion, int newVersion) {
+    @Override
+    public void onUpgrade(SQLiteDatabase database, int oldVersion, int newVersion) {
         if (oldVersion == 1 && newVersion == 2) {
             createHours(database);
             return;
