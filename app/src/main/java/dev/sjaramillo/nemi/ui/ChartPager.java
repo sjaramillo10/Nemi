@@ -3,12 +3,14 @@ package dev.sjaramillo.nemi.ui;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
+import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.animation.DecelerateInterpolator;
+import android.widget.EdgeEffect;
 import android.widget.FrameLayout;
 import java.time.LocalDate;
 import java.util.function.IntFunction;
@@ -20,6 +22,7 @@ final class ChartPager extends FrameLayout {
     private final Runnable previous;
     private final Runnable next;
     private final ViewConfiguration configuration;
+    private final EdgeEffect endEdge;
     private final Rect hit = new Rect();
     private Page current;
     private Page incoming;
@@ -30,6 +33,7 @@ final class ChartPager extends FrameLayout {
     private float downX;
     private float downY;
     private float offset;
+    private float edgePull;
     private int direction;
     private boolean canGoNext;
     private boolean tracking;
@@ -41,6 +45,8 @@ final class ChartPager extends FrameLayout {
         this.previous = previous;
         this.next = next;
         configuration = ViewConfiguration.get(getContext());
+        endEdge = new EdgeEffect(getContext());
+        setWillNotDraw(false);
     }
 
     void setPage(Page page, boolean canGoNext) {
@@ -51,6 +57,7 @@ final class ChartPager extends FrameLayout {
         }
         // An unrelated state update can still carry the old date while SQLite loads the new page.
         if (page.date().equals(outgoingDate)) return;
+        if (current != null && !page.date().equals(current.date())) endEdge.finish();
         boolean fill = outgoingDate != null && page.date().equals(current.date());
         outgoingDate = null;
         removeAllViews();
@@ -67,6 +74,7 @@ final class ChartPager extends FrameLayout {
 
     void navigate(int step) {
         if (!canNavigate(step) || dragging || settle != null || outgoingDate != null) return;
+        endEdge.finish();
         if (current == null || getWidth() == 0 || !ValueAnimator.areAnimatorsEnabled()) {
             action(step).run();
             return;
@@ -107,28 +115,31 @@ final class ChartPager extends FrameLayout {
                 return tracking || settle != null || outgoingDate != null;
             }
             case MotionEvent.ACTION_MOVE -> {
-                if (dragging || startDrag(event)) {
-                    float distance = event.getX() - downX;
-                    float progress = Math.max(0, Math.min(1, -direction * distance / getWidth()));
-                    position(-direction * progress);
-                }
+                if (dragging) dragTo(event);
+                else startDrag(event);
             }
             case MotionEvent.ACTION_UP -> {
                 if (dragging) {
-                    velocity.computeCurrentVelocity(1000);
-                    int step =
-                            shouldAdvance(
-                                            offset,
-                                            velocity.getXVelocity(),
-                                            direction,
-                                            configuration.getScaledMinimumFlingVelocity() * 4f)
-                                    ? direction
-                                    : 0;
-                    settle(step);
+                    if (incoming == null) releaseEdge();
+                    else {
+                        velocity.computeCurrentVelocity(1000);
+                        int step =
+                                shouldAdvance(
+                                                offset,
+                                                velocity.getXVelocity(),
+                                                direction,
+                                                configuration.getScaledMinimumFlingVelocity() * 4f)
+                                        ? direction
+                                        : 0;
+                        settle(step);
+                    }
                 }
             }
             case MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
-                if (dragging) settle(0);
+                if (dragging) {
+                    if (incoming == null) releaseEdge();
+                    else settle(0);
+                }
                 stopTracking();
             }
             default -> {}
@@ -169,15 +180,58 @@ final class ChartPager extends FrameLayout {
         }
         if (Math.abs(x) <= slop || Math.abs(x) <= Math.abs(y)) return false;
         int step = x < 0 ? 1 : -1;
-        if (!canNavigate(step)) {
-            stopTracking();
-            return false;
-        }
         dragging = true;
         getParent().requestDisallowInterceptTouchEvent(true);
-        prepare(step);
-        position(Math.max(-1, Math.min(1, x / getWidth())));
+        endEdge.finish();
+        edgePull = 0;
+        if (canNavigate(step)) prepare(step);
+        dragTo(event);
         return true;
+    }
+
+    private void dragTo(MotionEvent event) {
+        float distance = event.getX() - downX;
+        if (incoming == null) {
+            if (distance > configuration.getScaledTouchSlop()) {
+                endEdge.finish();
+                prepare(-1);
+            } else {
+                float pull = endPull(distance, getWidth());
+                float displacement = Math.max(0, Math.min(1, event.getY() / getHeight()));
+                endEdge.onPullDistance(pull - edgePull, displacement);
+                edgePull = pull;
+                invalidate();
+                return;
+            }
+        }
+        float progress = Math.max(0, Math.min(1, -direction * distance / getWidth()));
+        position(-direction * progress);
+    }
+
+    static float endPull(float distance, int width) {
+        return Math.max(0, Math.min(1, -distance / width));
+    }
+
+    private void releaseEdge() {
+        dragging = false;
+        endEdge.onRelease();
+        if (deferred != null) setPage(deferred, canGoNext);
+        deferred = null;
+        invalidate();
+    }
+
+    @Override
+    public void draw(Canvas canvas) {
+        super.draw(canvas);
+        if (endEdge.isFinished()) return;
+        // EdgeEffect draws a top edge. Rotate it onto the right edge of the chart.
+        int saved = canvas.save();
+        canvas.translate(getWidth(), 0);
+        canvas.rotate(90);
+        endEdge.setSize(getHeight(), getWidth());
+        boolean animating = endEdge.draw(canvas);
+        canvas.restoreToCount(saved);
+        if (animating) postInvalidateOnAnimation();
     }
 
     private void stopTracking() {
@@ -263,6 +317,7 @@ final class ChartPager extends FrameLayout {
         }
         dragging = false;
         if (incoming != null) finish(0);
+        endEdge.finish();
         stopTracking();
         super.onDetachedFromWindow();
     }

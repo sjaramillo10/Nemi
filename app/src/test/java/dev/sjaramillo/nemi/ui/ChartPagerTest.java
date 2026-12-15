@@ -1,11 +1,30 @@
 package dev.sjaramillo.nemi.ui;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
 public class ChartPagerTest {
+    @Test
+    public void givenEndOfHistory_whenDraggingPastAndBackFromTheEdge_thenPullTracksDistance() {
+        // Given
+        int chartWidth = 400;
+
+        // When
+        float pulled = ChartPager.endPull(-100, chartWidth);
+        float reversed = ChartPager.endPull(-40, chartWidth);
+        float crossedOrigin = ChartPager.endPull(20, chartWidth);
+        float overshot = ChartPager.endPull(-500, chartWidth);
+
+        // Then
+        assertEquals(0.25f, pulled, 0.001f);
+        assertEquals(0.10f, reversed, 0.001f);
+        assertEquals(0f, crossedOrigin, 0.001f);
+        assertEquals(1f, overshot, 0.001f);
+    }
+
     @Test
     public void givenSlowDragPastThreshold_whenReleased_thenPagesInBothDirections() {
         // Given
