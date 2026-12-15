@@ -22,6 +22,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
@@ -32,8 +33,10 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.time.format.TextStyle;
+import java.util.List;
 import java.util.Locale;
 import java.util.StringJoiner;
+import java.util.function.Consumer;
 
 final class StepCharts {
     private StepCharts() {}
@@ -126,96 +129,131 @@ final class StepCharts {
 
     record TodayChart(View card, GoalRing ring) {}
 
-    static View weekChart(
-            Context context,
-            HomeUiState state,
-            Palette colors,
-            Runnable onPreviousWeek,
-            Runnable onNextWeek,
-            java.util.function.Consumer<LocalDate> onDay) {
-        Locale locale = context.getResources().getConfiguration().getLocales().get(0);
-        var week = state.week();
-        long maximum = week.scaleMaximum(state.goal());
-        var numbers = NumberFormat.getIntegerInstance(locale);
-        String unit = context.getString(R.string.steps_unit);
-        var card = card(context, R.string.weekly_rhythm, colors);
-        var navigation = row(context);
-        navigation.addView(
-                dateNavigation(context, R.string.previous_week, false, colors, onPreviousWeek));
-        LocalDate start = week.days().get(0).date();
-        LocalDate end = week.days().get(week.days().size() - 1).date();
-        var range =
-                label(
-                        context,
-                        displayWeekRange(start, end, state.date().getYear(), locale),
-                        colors.secondary(),
-                        14,
-                        400,
-                        true);
-        range.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        weighted(navigation, range);
-        var next = dateNavigation(context, R.string.next_week, true, colors, onNextWeek);
-        next.setEnabled(week.range().canGoNext());
-        navigation.addView(next);
-        item(card, navigation);
+    static final class WeeklyChart {
+        private final Context context;
+        private final Palette colors;
+        private final Locale locale;
+        private final Consumer<LocalDate> onDay;
+        private final TextView range;
+        private final Button next;
+        private final TextView empty;
+        private final LinearLayout metrics;
+        private final ChartPager pager;
+        private HomeUiState state;
+        final LinearLayout card;
 
-        if (week.isEmpty()) {
-            var empty =
-                    label(context, context.getString(R.string.no_steps_for_week), colors.text());
+        WeeklyChart(
+                Context context,
+                Palette colors,
+                Runnable onPreviousWeek,
+                Runnable onNextWeek,
+                Consumer<LocalDate> onDay) {
+            this.context = context;
+            this.colors = colors;
+            this.onDay = onDay;
+            locale = context.getResources().getConfiguration().getLocales().get(0);
+            card = card(context, R.string.weekly_rhythm, colors);
+            pager = new ChartPager(card, this::preview, onPreviousWeek, onNextWeek);
+            var navigation = row(context);
+            navigation.addView(
+                    dateNavigation(
+                            context,
+                            R.string.previous_week,
+                            false,
+                            colors,
+                            () -> pager.navigate(-1)));
+            range = label(context, "", colors.secondary(), 14, 400, true);
+            range.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            weighted(navigation, range);
+            next =
+                    dateNavigation(
+                            context, R.string.next_week, true, colors, () -> pager.navigate(1));
+            navigation.addView(next);
+            item(card, navigation);
+
+            empty = label(context, context.getString(R.string.no_steps_for_week), colors.text());
             pad(empty, 16, 0);
             item(card, empty, 12);
+            item(card, pager, 12);
+            item(
+                    card,
+                    label(
+                            context,
+                            context.getString(R.string.day_hint),
+                            colors.secondary(),
+                            13,
+                            400,
+                            true),
+                    8);
+            item(card, divider(context, colors), 12, dp(context, 1));
+            metrics = column(context);
+            item(card, metrics, 12);
         }
 
-        var scroller = new HorizontalScrollView(context);
-        scroller.setFillViewport(true);
-        scroller.setHorizontalScrollBarEnabled(false);
-        var bars = row(context);
-        bars.setMinimumWidth(dp(context, 294));
-        for (WeekDay day : week.days()) {
-            weighted(
-                    bars,
-                    weekBar(
+        void bind(HomeUiState state) {
+            this.state = state;
+            var week = state.week();
+            LocalDate start = week.range().start();
+            range.setText(
+                    displayWeekRange(start, start.plusDays(6), state.date().getYear(), locale));
+            next.setEnabled(week.range().canGoNext());
+            pager.setCanGoNext(week.range().canGoNext());
+            empty.setVisibility(week.isEmpty() ? View.VISIBLE : View.GONE);
+            pager.setPage(plot(week, onDay));
+
+            var numbers = NumberFormat.getIntegerInstance(locale);
+            String unit = context.getString(R.string.steps_unit);
+            metrics.removeAllViews();
+            item(
+                    metrics,
+                    metricPair(
                             context,
-                            day,
-                            state.date(),
-                            locale,
-                            maximum,
-                            state.goal(),
                             colors,
-                            () -> onDay.accept(day.date())));
+                            stepMetric(
+                                    context,
+                                    R.string.week_total,
+                                    numbers.format(week.total()),
+                                    unit,
+                                    colors),
+                            stepMetric(
+                                    context,
+                                    R.string.week_average,
+                                    numbers.format(week.average()),
+                                    unit,
+                                    colors)));
         }
-        scroller.addView(bars, new FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT));
-        item(card, scroller, 12);
-        item(
-                card,
-                label(
-                        context,
-                        context.getString(R.string.day_hint),
-                        colors.secondary(),
-                        13,
-                        400,
-                        true),
-                8);
-        item(card, divider(context, colors), 12, dp(context, 1));
-        item(
-                card,
-                metricPair(
-                        context,
-                        colors,
-                        stepMetric(
+
+        private ChartPager.Page preview(int direction) {
+            LocalDate start = state.week().range().start().plusWeeks(direction);
+            var range = new WeekSelection(start).range(state.date(), start.getDayOfWeek());
+            return plot(range.withEntries(List.of()), null);
+        }
+
+        private ChartPager.Page plot(WeeklySteps week, Consumer<LocalDate> onDay) {
+            var scroller = new HorizontalScrollView(context);
+            scroller.setFillViewport(true);
+            scroller.setHorizontalScrollBarEnabled(false);
+            var bars = row(context);
+            bars.setMinimumWidth(dp(context, 294));
+            var progress = new ChartBars();
+            long maximum = week.scaleMaximum(state.goal());
+            for (WeekDay day : week.days()) {
+                weighted(
+                        bars,
+                        weekBar(
                                 context,
-                                R.string.week_total,
-                                numbers.format(week.total()),
-                                unit,
-                                colors),
-                        stepMetric(
-                                context,
-                                R.string.week_average,
-                                numbers.format(week.average()),
-                                unit,
-                                colors)),
-                12);
-        return card;
+                                day,
+                                state.date(),
+                                locale,
+                                maximum,
+                                state.goal(),
+                                colors,
+                                progress,
+                                onDay == null ? null : () -> onDay.accept(day.date())));
+            }
+            scroller.addView(bars, new FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT));
+            return new ChartPager.Page(week.range().start(), scroller, scroller, progress);
+        }
     }
 
     private static View weekBar(
@@ -226,6 +264,7 @@ final class StepCharts {
             long maximum,
             int goal,
             Palette colors,
+            ChartBars progress,
             Runnable onClick) {
         Long steps = day.total() == null ? null : day.total().steps();
         boolean reached = steps != null && steps >= goal;
@@ -254,7 +293,7 @@ final class StepCharts {
             description.add(context.getString(R.string.from_backup));
         }
         var bar = column(context);
-        if (!day.date().isAfter(today)) {
+        if (onClick != null && !day.date().isAfter(today)) {
             var background = new TypedValue();
             context.getTheme()
                     .resolveAttribute(android.R.attr.selectableItemBackground, background, true);
@@ -279,7 +318,11 @@ final class StepCharts {
         bar.setScreenReaderFocusable(true);
         bar.setContentDescription(description.toString());
         pad(bar, 2, 4);
-        item(bar, new WeekPlot(context, colors, steps, maximum, reached), 0, dp(context, 104));
+        item(
+                bar,
+                new WeekPlot(context, colors, steps, maximum, reached, progress),
+                0,
+                dp(context, 104));
         String compact =
                 steps == null
                         ? "—"
@@ -396,15 +439,24 @@ final class StepCharts {
         private final Long steps;
         private final long maximum;
         private final boolean reached;
+        private final ChartBars progress;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path check = new Path();
 
-        WeekPlot(Context context, Palette colors, Long steps, long maximum, boolean reached) {
+        WeekPlot(
+                Context context,
+                Palette colors,
+                Long steps,
+                long maximum,
+                boolean reached,
+                ChartBars progress) {
             super(context);
             this.colors = colors;
             this.steps = steps;
             this.maximum = maximum;
             this.reached = reached;
+            this.progress = progress;
+            progress.add(this);
         }
 
         @Override
@@ -420,14 +472,19 @@ final class StepCharts {
                 canvas.drawRect(left, bottom - dp(context, 1), right, bottom, paint);
                 return;
             }
+            float fraction = progress.fraction();
+            if (fraction == 0) return;
             float height =
-                    Math.max(
-                            dp(context, 2),
-                            (float) ((getHeight() - dp(context, 16)) * ((double) steps / maximum)));
+                    fraction
+                            * Math.max(
+                                    dp(context, 2),
+                                    (float)
+                                            ((getHeight() - dp(context, 16))
+                                                    * ((double) steps / maximum)));
             float top = bottom - height;
             float radius = Math.min(dp(context, 5), height / 2);
             canvas.drawRoundRect(left, top, right, bottom, radius, radius, paint);
-            if (reached) {
+            if (reached && fraction == 1) {
                 float center = getWidth() / 2f;
                 float y = top - dp(context, 8);
                 check.rewind();

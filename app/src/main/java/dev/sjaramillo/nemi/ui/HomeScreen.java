@@ -16,12 +16,9 @@ import java.util.function.Consumer;
 final class HomeScreen {
     private final Context context;
     private final Palette colors;
-    private final Runnable onPreviousWeek;
-    private final Runnable onNextWeek;
-    private final Consumer<java.time.LocalDate> onDay;
     private final ScreenLayout screen;
     private final LinearLayout today;
-    private final LinearLayout week;
+    private final StepCharts.WeeklyChart week;
     private final LinearLayout stats;
     private final LinearLayout healthStatus;
     private final Button healthAction;
@@ -38,11 +35,8 @@ final class HomeScreen {
             Runnable onPreviousWeek,
             Runnable onNextWeek,
             Consumer<java.time.LocalDate> onDay) {
-        this.onDay = onDay;
         this.context = context;
         this.colors = colors;
-        this.onPreviousWeek = onPreviousWeek;
-        this.onNextWeek = onNextWeek;
         screen =
                 new ScreenLayout(
                         context,
@@ -53,7 +47,7 @@ final class HomeScreen {
                         false,
                         () -> onOpenSettings.accept(false));
         today = column(context);
-        week = column(context);
+        week = new StepCharts.WeeklyChart(context, colors, onPreviousWeek, onNextWeek, onDay);
         stats = column(context);
         var healthMessage =
                 label(
@@ -74,7 +68,7 @@ final class HomeScreen {
         item(healthStatus, healthAction, 8);
         item(screen.content, healthStatus);
         item(screen.content, today, 16);
-        item(screen.content, week, 16);
+        item(screen.content, week.card, 16);
         item(screen.content, stats, 16);
     }
 
@@ -171,11 +165,7 @@ final class HomeScreen {
                 || !state.week().equals(old.week())
                 || state.goal() != old.goal()
                 || !state.date().equals(old.date())) {
-            week.removeAllViews();
-            item(
-                    week,
-                    StepCharts.weekChart(
-                            context, state, colors, onPreviousWeek, onNextWeek, onDay));
+            week.bind(state);
         }
         if (old == null
                 || !Objects.equals(state.bestDay(), old.bestDay())

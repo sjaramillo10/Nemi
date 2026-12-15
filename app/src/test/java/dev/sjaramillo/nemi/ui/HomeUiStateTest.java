@@ -546,6 +546,25 @@ public class HomeUiStateTest {
         assertNull(fixture.home.uiState.value().detail());
     }
 
+    @Test
+    public void givenSelectedDayWithLoadedDetail_whenClockAdvances_thenNextDayBecomesAvailable() {
+        // Given
+        var fixture = new Fixture();
+        fixture.home.selectDay(TODAY);
+        var before = fixture.home.uiState.value().detail();
+
+        // When
+        fixture.clock.set(TODAY.plusDays(1));
+        fixture.home.refresh();
+        var after = fixture.home.uiState.value().detail();
+
+        // Then
+        assertFalse(before.canGoNext());
+        assertTrue(after.canGoNext());
+        assertEquals(before.date(), after.date());
+        assertSame(before.detail(), after.detail());
+    }
+
     private static void drain(ArrayDeque<Runnable> queue) {
         while (!queue.isEmpty()) {
             queue.remove().run();
